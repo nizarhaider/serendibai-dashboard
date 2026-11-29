@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { db } from "@/lib/db";
 import { digest, ApiError } from "@/lib/auth";
 import { runtimeSecrets, validRuntimeUrl } from "@/lib/runtime";
@@ -84,7 +85,7 @@ async function handler(
       const b = z
         .object({
           call_id: z.string().min(1).max(250),
-          customer_phone: z.string().max(50).default(""),
+          customer_phone: z.string().trim().min(1).max(25),
           customer_name: z.string().trim().min(1).max(150),
           service: z.string().trim().min(1).max(200),
           appointment_at: z.iso.datetime({ offset: true }),
@@ -92,10 +93,12 @@ async function handler(
           notes: z.string().max(2000).default(""),
         })
         .parse(body);
+      const phone = /^\+?[0-9 ()-]{7,25}$/.test(b.customer_phone) ? parsePhoneNumberFromString(b.customer_phone, "LK") : undefined;
+      if (!phone?.isValid() || phone.ext) throw new ApiError("Enter a valid phone number, including the country code if outside Sri Lanka.");
       const appointmentAt = new Date(b.appointment_at);
       if (appointmentAt <= new Date() || appointmentAt > new Date(Date.now() + 2 * 365 * 86400000))
         throw new ApiError("Choose a future appointment within two years.");
-      const rows = await sql`insert into portal_appointments(customer_id,agent_id,call_id,customer_phone,customer_name,service,appointment_at,duration_minutes,notes) values(${agent.customer_id},${agent.id},${b.call_id},${b.customer_phone},${b.customer_name},${b.service},${appointmentAt.toISOString()},${b.duration_minutes},${b.notes}) on conflict(agent_id,appointment_at) where status='booked' do nothing returning id,customer_name,service,appointment_at,duration_minutes,status`;
+      const rows = await sql`insert into portal_appointments(customer_id,agent_id,call_id,customer_phone,customer_name,service,appointment_at,duration_minutes,notes) values(${agent.customer_id},${agent.id},${b.call_id},${phone.number},${b.customer_name},${b.service},${appointmentAt.toISOString()},${b.duration_minutes},${b.notes}) on conflict(agent_id,appointment_at) where status='booked' do nothing returning id,customer_name,service,appointment_at,duration_minutes,status`;
       if (!rows[0]) throw new ApiError("That time is already booked. Please choose another time.", 409);
       await sql`insert into portal_events(customer_id,agent_id,action,detail) values(${agent.customer_id},${agent.id},'appointment.booked',${`${b.customer_name} · ${b.service}`})`;
       return Response.json({ ok: true, appointment: rows[0] });
