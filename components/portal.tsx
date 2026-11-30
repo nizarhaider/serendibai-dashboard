@@ -436,7 +436,7 @@ export function Portal({
           ) : section === "connections" ? (
             <Connections agents={data.agents} cacheScope={data.email} />
           ) : section === "settings" ? (
-            <Notifications email={data.email} />
+            <Notifications />
           ) : section === "admin" ? (
             <Customers key={JSON.stringify(initialCustomers)} initial={initialCustomers} />
           ) : section === "agents" ? (

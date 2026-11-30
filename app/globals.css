@@ -2823,3 +2823,9 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .notification-settings h2,.notification-settings p { margin:0; }
 .notification-settings label:not(.message-reply-toggle) { max-width:440px; }
 .notification-settings .button { justify-self:start; }
+.notification-section { display:grid; gap:10px; max-width:480px; }
+.notification-section h3 { margin:0; }
+.notification-section small { color:var(--portal-muted); }
+.notification-add { display:flex; gap:8px; align-items:center; }
+.notification-add .MuiInputBase-root { flex:1; min-width:0; }
+.notification-recipient { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 12px; border:1px solid var(--portal-border); border-radius:8px; background:var(--portal-raised); overflow-wrap:anywhere; }

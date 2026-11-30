@@ -12,18 +12,18 @@ export async function POST(request: Request) {
   const parsed = z.object({ order_id: z.uuid() }).safeParse(await request.json());
   if (!parsed.success) return new Response(null, { status: 400 });
   const sql = db();
-  const [row] = await sql`select o.customer_id,o.agent_id,o.customer_name,s.order_enabled,s.email_enabled,s.email,s.whatsapp_enabled,s.whatsapp_phone from portal_orders o join portal_notification_settings s on s.customer_id=o.customer_id where o.id=${parsed.data.order_id}`;
+  const [row] = await sql`select o.customer_id,o.agent_id,o.customer_name,s.order_enabled,s.emails,s.whatsapp_numbers from portal_orders o join portal_notification_settings s on s.customer_id=o.customer_id where o.id=${parsed.data.order_id}`;
   if (!row?.order_enabled) return Response.json({ ok: true });
   const message = `A new order has been placed by ${row.customer_name}. Review it at https://portal.serendibai.lk/orders`;
   const tasks: Promise<unknown>[] = [];
-  if (row.email_enabled && row.email) {
+  if (row.emails?.length) {
     const client = new SESv2Client({ region: "ap-south-1", credentials: { accessKeyId: process.env.SES_ACCESS_KEY_ID || "", secretAccessKey: process.env.SES_SECRET_ACCESS_KEY || "" } });
-    tasks.push(client.send(new SendEmailCommand({ FromEmailAddress: "SerendibAI <onboarding@notify.serendibai.lk>", Destination: { ToAddresses: [row.email] }, Content: { Simple: { Subject: { Data: "New order received" }, Body: { Text: { Data: message } } } } })));
+    for (const email of row.emails) tasks.push(client.send(new SendEmailCommand({ FromEmailAddress: "SerendibAI <onboarding@notify.serendibai.lk>", Destination: { ToAddresses: [email] }, Content: { Simple: { Subject: { Data: "New order received" }, Body: { Text: { Data: message } } } } })));
   }
-  if (row.whatsapp_enabled && row.whatsapp_phone) tasks.push((async () => {
+  for (const phone of row.whatsapp_numbers || []) tasks.push((async () => {
     const [link] = await sql`select id from portal_whatsapp_links where customer_id=${row.customer_id} and agent_id=${row.agent_id} and enabled and status='connected' order by updated_at desc limit 1`;
     if (!link) throw new Error("No connected WhatsApp number");
-    const response = await fetch(`${process.env.LINKED_SERVICE_URL}/send-text`, { method: "POST", headers: { Authorization: expected, "Content-Type": "application/json" }, body: JSON.stringify({ connection: link.id, phone: row.whatsapp_phone.replace(/^\+/, ""), text: message }), signal: AbortSignal.timeout(25000) });
+    const response = await fetch(`${process.env.LINKED_SERVICE_URL}/send-text`, { method: "POST", headers: { Authorization: expected, "Content-Type": "application/json" }, body: JSON.stringify({ connection: link.id, phone: phone.replace(/^\+/, ""), text: message }), signal: AbortSignal.timeout(25000) });
     if (!response.ok) throw new Error("WhatsApp delivery failed");
   })());
   const results = await Promise.allSettled(tasks);

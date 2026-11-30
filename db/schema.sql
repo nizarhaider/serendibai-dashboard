@@ -7,6 +7,10 @@ alter table customers add column if not exists portal_tools text[] not null defa
 alter table customers add column if not exists email text;
 alter table customers add column if not exists website_url text not null default '';
 create table if not exists portal_notification_settings (customer_id uuid primary key references customers(id) on delete cascade, order_enabled boolean not null default false, email_enabled boolean not null default false, email text not null default '', whatsapp_enabled boolean not null default false, whatsapp_phone text not null default '');
+alter table portal_notification_settings add column if not exists emails text[];
+alter table portal_notification_settings add column if not exists whatsapp_numbers text[];
+update portal_notification_settings set emails=case when email_enabled and email<>'' then array[email] else array[]::text[] end where emails is null;
+update portal_notification_settings set whatsapp_numbers=case when whatsapp_enabled and whatsapp_phone<>'' then array[whatsapp_phone] else array[]::text[] end where whatsapp_numbers is null;
 create table if not exists portal_sessions (token_hash text primary key, user_id uuid not null references portal_users(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists portal_setup_tokens (token_hash text primary key, customer_id uuid not null references customers(id), expires_at timestamptz not null);
 create table if not exists portal_invitations (user_id uuid primary key references portal_users(id) on delete cascade, token_hash text not null unique, expires_at timestamptz not null, sent_at timestamptz);

@@ -297,16 +297,19 @@ async function handler(
     }
     if (route === "notifications") {
       if (method === "GET") {
-        const [settings] = await sql`select order_enabled,email_enabled,email,whatsapp_enabled,whatsapp_phone from portal_notification_settings where customer_id=${customer}`;
-        return Response.json(settings || { order_enabled: false, email_enabled: false, email: user.email, whatsapp_enabled: false, whatsapp_phone: "" });
+        const [settings] = await sql`select order_enabled,emails,whatsapp_numbers from portal_notification_settings where customer_id=${customer}`;
+        const [account] = await sql`select email from customers where id=${customer}`;
+        return Response.json({ order_enabled: settings?.order_enabled || false, emails: settings?.emails || [], whatsapp_numbers: settings?.whatsapp_numbers || [], workspace_email: account?.email || user.email });
       }
       if (method === "PUT") {
-        const b = z.object({order_enabled:z.boolean(),email_enabled:z.boolean(),email:z.string().max(250),whatsapp_enabled:z.boolean(),whatsapp_phone:z.string().max(30)}).parse(await request.json());
-        if (b.email_enabled && !z.email().safeParse(b.email).success) throw new ApiError("Enter a valid email address.");
-        const phone = b.whatsapp_phone ? parsePhoneNumberFromString(b.whatsapp_phone, "LK") : undefined;
-        if (b.whatsapp_enabled && !phone?.isValid()) throw new ApiError("Enter a valid WhatsApp number, including the country code if outside Sri Lanka.");
-        await sql`insert into portal_notification_settings(customer_id,order_enabled,email_enabled,email,whatsapp_enabled,whatsapp_phone) values(${customer},${b.order_enabled},${b.email_enabled},${b.email},${b.whatsapp_enabled},${phone?.number || ""}) on conflict(customer_id) do update set order_enabled=excluded.order_enabled,email_enabled=excluded.email_enabled,email=excluded.email,whatsapp_enabled=excluded.whatsapp_enabled,whatsapp_phone=excluded.whatsapp_phone`;
-        return Response.json({ok:true});
+        const b = z.object({order_enabled:z.boolean(), emails:z.array(z.email().max(250)).max(20), whatsapp_numbers:z.array(z.string().max(30)).max(20)}).parse(await request.json());
+        const emails = [...new Set(b.emails.map(value => value.toLowerCase()))];
+        const phones = b.whatsapp_numbers.map(value => parsePhoneNumberFromString(value, "LK"));
+        if (phones.some(phone => !phone?.isValid())) throw new ApiError("Enter a valid WhatsApp number, including the country code if outside Sri Lanka.");
+        const numbers = [...new Set(phones.map(phone => phone!.number))];
+        if (b.order_enabled && !emails.length && !numbers.length) throw new ApiError("Add at least one email or WhatsApp number.");
+        await sql`insert into portal_notification_settings(customer_id,order_enabled,emails,whatsapp_numbers,email_enabled,email,whatsapp_enabled,whatsapp_phone) values(${customer},${b.order_enabled},${emails},${numbers},${!!emails.length},${emails[0] || ""},${!!numbers.length},${numbers[0] || ""}) on conflict(customer_id) do update set order_enabled=excluded.order_enabled,emails=excluded.emails,whatsapp_numbers=excluded.whatsapp_numbers,email_enabled=excluded.email_enabled,email=excluded.email,whatsapp_enabled=excluded.whatsapp_enabled,whatsapp_phone=excluded.whatsapp_phone`;
+        return Response.json({ok:true, emails, whatsapp_numbers:numbers});
       }
     }
     if (route === "website" && method === "PUT") {
