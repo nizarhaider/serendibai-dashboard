@@ -2784,6 +2784,15 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .agent-create-form .MuiOutlinedInput-input::placeholder { color: var(--portal-muted); opacity: 1; }
 .agent-create-form .MuiOutlinedInput-root textarea.MuiOutlinedInput-input { min-height: 0; color: var(--portal-text) !important; -webkit-text-fill-color: var(--portal-text); }
 .agent-create-form > .button { align-self: flex-end; min-width: 160px; }
+.portal-dialog .MuiDialog-paper { background: var(--portal-surface); color: var(--portal-text); border: 1px solid var(--portal-border); border-radius: 14px; background-image: none; }
+.portal-dialog .MuiDialogTitle-root { color: var(--portal-text); }
+.portal-dialog .MuiDialogContent-root { color: var(--portal-text); border-color: var(--portal-border); }
+.portal-dialog .modal-content > p, .portal-dialog .muted { color: var(--portal-muted); }
+.portal-dialog .button:not(.primary):not(.danger) { background: var(--portal-raised); color: var(--portal-text); border-color: var(--portal-border); }
+.portal-dialog .button:not(.primary):not(.danger):hover { background: var(--portal-accent-hover); border-color: var(--portal-accent); }
+.portal-dialog .MuiIconButton-root { color: var(--portal-text); }
+.portal-dialog .document-preview, .portal-dialog .import-info, .portal-dialog th, .portal-dialog td { background: var(--portal-raised); color: var(--portal-text); border-color: var(--portal-border); }
+.berry-main .tool-option .icon-tile { background: var(--portal-raised); color: var(--portal-accent); }
 .berry-main .agent-list-card.MuiButton-root { background: var(--portal-surface); color: var(--portal-text); border-color: var(--portal-border); }
 .berry-main .agent-list-card .agent-domain { color: var(--portal-muted); }
 .agent-create-form .MuiOutlinedInput-root.MuiInputBase-multiline, .berry-main .prompt-editor .MuiOutlinedInput-root.MuiInputBase-multiline { padding: 12px 14px; align-items: flex-start; }
