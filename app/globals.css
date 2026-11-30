@@ -2819,3 +2819,7 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
   .resource-panel .toolbar-actions { flex: 0 0 auto; flex-wrap: nowrap; }
   .resource-panel .toolbar-actions .search-input { flex: 0 0 190px; }
 }
+.notification-settings.MuiPaper-root { display:grid; gap:18px; max-width:680px; padding:24px; }
+.notification-settings h2,.notification-settings p { margin:0; }
+.notification-settings label:not(.message-reply-toggle) { max-width:440px; }
+.notification-settings .button { justify-self:start; }

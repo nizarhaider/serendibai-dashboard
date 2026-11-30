@@ -18,6 +18,7 @@ import { canAccessSection, resourceTools, standardTools, toolNames } from "@/lib
 import { getCustomers } from "@/lib/customers";
 import { sendInvitation } from "@/lib/invitations";
 import { defaultGreeting, defaultPrompt, defaultTextReply } from "@/lib/agent-defaults";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -280,7 +281,7 @@ async function handler(
           .max(90)
           .parse(url.searchParams.get("days") || 30),
         filter = url.searchParams.get("agent");
-      const section = z.enum(["dashboard", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections"]).parse(url.searchParams.get("section") || "dashboard");
+      const section = z.enum(["dashboard", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections", "settings"]).parse(url.searchParams.get("section") || "dashboard");
       if (!canAccessSection(user, section)) throw new ApiError("This page is not available for your account.", 403);
       return Response.json(
         await getData(
@@ -293,6 +294,20 @@ async function handler(
         ),
         { headers: { "Cache-Control": "private, no-store" } },
       );
+    }
+    if (route === "notifications") {
+      if (method === "GET") {
+        const [settings] = await sql`select order_enabled,email_enabled,email,whatsapp_enabled,whatsapp_phone from portal_notification_settings where customer_id=${customer}`;
+        return Response.json(settings || { order_enabled: false, email_enabled: false, email: user.email, whatsapp_enabled: false, whatsapp_phone: "" });
+      }
+      if (method === "PUT") {
+        const b = z.object({order_enabled:z.boolean(),email_enabled:z.boolean(),email:z.string().max(250),whatsapp_enabled:z.boolean(),whatsapp_phone:z.string().max(30)}).parse(await request.json());
+        if (b.email_enabled && !z.email().safeParse(b.email).success) throw new ApiError("Enter a valid email address.");
+        const phone = b.whatsapp_phone ? parsePhoneNumberFromString(b.whatsapp_phone, "LK") : undefined;
+        if (b.whatsapp_enabled && !phone?.isValid()) throw new ApiError("Enter a valid WhatsApp number, including the country code if outside Sri Lanka.");
+        await sql`insert into portal_notification_settings(customer_id,order_enabled,email_enabled,email,whatsapp_enabled,whatsapp_phone) values(${customer},${b.order_enabled},${b.email_enabled},${b.email},${b.whatsapp_enabled},${phone?.number || ""}) on conflict(customer_id) do update set order_enabled=excluded.order_enabled,email_enabled=excluded.email_enabled,email=excluded.email,whatsapp_enabled=excluded.whatsapp_enabled,whatsapp_phone=excluded.whatsapp_phone`;
+        return Response.json({ok:true});
+      }
     }
     if (route === "website" && method === "PUT") {
       if (!canAccessSection(user, "knowledge")) throw new ApiError("This page is not available for your account.", 403);

@@ -18,6 +18,7 @@ import {
   Users,
   X,
   Ticket,
+  Settings,
 } from "lucide-react";
 import type { PortalData, Customer } from "@/lib/types";
 import { Customers } from "./customers";
@@ -31,6 +32,7 @@ import { Tickets } from "./tickets";
 import { Outbound } from "./outbound";
 import { Connections } from "./onboarding";
 import { AdminOverview } from "./admin-overview";
+import { Notifications } from "./notifications";
 
 export const cacheAge = 5 * 60_000;
 const cacheKey = (scope: string, path: string) => `serendibai:${scope}:${path}`;
@@ -184,6 +186,7 @@ export function Modal({
   );
 }
 export const pages = [
+  { href: "settings", label: "Settings", icon: Settings, group: "Setup", description: "Manage notifications for your workspace." },
   {
     href: "connections",
     label: "Connections",
@@ -432,6 +435,8 @@ export function Portal({
             <MessageHistory data={data} />
           ) : section === "connections" ? (
             <Connections agents={data.agents} cacheScope={data.email} />
+          ) : section === "settings" ? (
+            <Notifications email={data.email} />
           ) : section === "admin" ? (
             <Customers key={JSON.stringify(initialCustomers)} initial={initialCustomers} />
           ) : section === "agents" ? (
