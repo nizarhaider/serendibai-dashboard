@@ -1,7 +1,6 @@
 "use client";
 import { Card, Switch, Tab, Tabs } from "@mui/material";
 import { NativeSelect } from "./ui/native-select";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
@@ -65,8 +64,7 @@ export function Agents({
     [newGreeting, setNewGreeting] = useState(defaultGreeting),
     [newPrompt, setNewPrompt] = useState(defaultPrompt),
     [newTextReplyInstructions, setNewTextReplyInstructions] = useState(defaultTextReply),
-    [confirm, setConfirm] = useState(false),
-    [secrets, setSecrets] = useState<Record<string, string>>({});
+    [confirm, setConfirm] = useState(false);
   const current = data.agents.find((a) => a.id === selected);
   const dirty =
     Boolean(
@@ -76,7 +74,7 @@ export function Agents({
       ).some(
         (key) => JSON.stringify(edit[key]) !== JSON.stringify(current[key]),
       ),
-    ) || Object.values(secrets).some(Boolean);
+    );
   function choose(a: Agent) {
     if (
       a.id === selected ||
@@ -86,14 +84,12 @@ export function Agents({
     setSelected(a.id);
     setEdit(a);
     setError("");
-    setSecrets({});
   }
   async function save() {
     setBusy("save");
     setError("");
     try {
-      await api(`agents/${selected}?workspace=${workspace}`, "PUT", { ...edit, credentials: secrets });
-      setSecrets({});
+      await api(`agents/${selected}?workspace=${workspace}`, "PUT", edit);
       await refresh();
       notify("Agent configuration saved.");
     } catch (e) {
@@ -307,84 +303,6 @@ export function Agents({
                       </>}
                     </div>
                   </details>
-                  <details className="settings-disclosure">
-                    <summary>WhatsApp connection</summary>
-                    <h3>WhatsApp Business connection</h3>
-                    <p className="muted">
-                      Connect this agent to your business number. Credentials
-                      are encrypted and never sent back to the browser.
-                    </p>
-                    <label>
-                      Phone number ID
-                      <Input
-                        value={edit.phone_number_id}
-                        placeholder="Meta phone number ID"
-                        onChange={(e) =>
-                          setEdit({ ...edit, phone_number_id: e.target.value })
-                        }
-                      />
-                    </label>
-                    <div className="field-row secret-fields">
-                      {[
-                        {
-                          key: "WHATSAPP_ACCESS_TOKEN",
-                          label: "WhatsApp access token",
-                        },
-                        {
-                          key: "WHATSAPP_APP_SECRET",
-                          label: "Meta app secret",
-                        },
-                        {
-                          key: "VERIFY_TOKEN",
-                          label: "Webhook verification token",
-                        },
-                        {
-                          key: "GEMINI_API_KEY",
-                          label: "Gemini API key (optional override)",
-                        },
-                      ].map((s) => (
-                        <label key={s.key}>
-                          {s.label}
-                          <Input
-                            type="password"
-                            autoComplete="new-password"
-                            placeholder={
-                              current.has_credentials
-                                ? "Saved securely · leave blank to keep"
-                                : "Enter credential"
-                            }
-                            value={secrets[s.key] || ""}
-                            onChange={(e) =>
-                              setSecrets({
-                                ...secrets,
-                                [s.key]: e.target.value,
-                              })
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
-                    <div className="runtime-details">
-                      <h3>Developer details</h3>
-                      <div>
-                        <span>Agent ID</span>
-                        <code>{current.id}</code>
-                      </div>
-                      <div>
-                        <span>Webhook URL</span>
-                        <code>{`https://portal.serendibai.lk/api/voice/${current.id}/webhook`}</code>
-                      </div>
-                      <div>
-                        <span>Knowledge scope</span>
-                        <code>This workspace only</code>
-                      </div>
-                    </div>
-                    <p className="notice">
-                      Add the webhook URL to your Meta app, use your saved
-                      verification token, and subscribe to call events. A Meta
-                      app secret is required for the portal webhook.
-                    </p>
-                  </details>
                 </>
               )}
             </div>
@@ -500,7 +418,6 @@ export function Agents({
                     const next = data.agents.find((a) => a.id !== selected);
                     setSelected(next?.id || "");
                     setEdit(next || defaultAgent());
-                    setSecrets({});
                     await refresh();
                     notify("Agent deleted.");
                   } catch (e) {
