@@ -22,6 +22,7 @@ export function Notifications({ email }: { email: string }) {
     {settings.email_enabled && <><label>Email address<select value={settings.email === email ? "account" : "other"} onChange={e => update({email: e.target.value === "account" ? email : ""})}><option value="account">Account email ({email})</option><option value="other">Different email</option></select></label>{settings.email !== email && <label>Different email<Input type="email" value={settings.email} onChange={e => update({email: e.target.value})} placeholder="you@example.com" /></label>}</>}
     <label className="message-reply-toggle"><span>WhatsApp</span><Switch aria-label="WhatsApp notifications" checked={settings.whatsapp_enabled} onCheckedChange={checked => update({whatsapp_enabled: checked})} /></label>
     {settings.whatsapp_enabled && <label>WhatsApp number<Input type="tel" value={settings.whatsapp_phone} onChange={e => update({whatsapp_phone: e.target.value})} placeholder="+94 77 123 4567" /><small>Notifications are sent from your connected WhatsApp number.</small></label>}
+    <h3>Human handoff</h3><p>Create a label named Manual in WhatsApp Business, then apply it to chats where your team should reply.</p>
     {error && <p role="alert">{error}</p>}{saved && <p role="status">Settings saved.</p>}
     <Button className="button primary" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await api("notifications", "PUT", settings); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
   </Card>;
