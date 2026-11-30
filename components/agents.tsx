@@ -18,19 +18,20 @@ import {
   Save,
   Settings2,
   Ticket,
-  Archive,
+  Trash2,
 } from "lucide-react";
 import type { Agent, Customer, PortalData } from "@/lib/types";
 import { standardTools, toolNames } from "@/lib/permissions";
 import { api, Modal, number, Status } from "./portal";
+import { defaultGreeting, defaultPrompt, defaultTextReply } from "@/lib/agent-defaults";
 
 const defaultAgent = () => ({
   name: "",
   company_name: "",
   company_url: "",
-  greeting: "",
-  system_prompt: "",
-  text_reply_instructions: "",
+  greeting: defaultGreeting,
+  system_prompt: defaultPrompt,
+  text_reply_instructions: defaultTextReply,
   voice: "Aoede",
   languages: ["English", "Sinhala", "Tamil"],
   tools: [...standardTools, ...toolNames],
@@ -61,9 +62,9 @@ export function Agents({
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [newOpen, setNewOpen] = useState(false),
-    [newGreeting, setNewGreeting] = useState(""),
-    [newPrompt, setNewPrompt] = useState(""),
-    [newTextReplyInstructions, setNewTextReplyInstructions] = useState(""),
+    [newGreeting, setNewGreeting] = useState(defaultGreeting),
+    [newPrompt, setNewPrompt] = useState(defaultPrompt),
+    [newTextReplyInstructions, setNewTextReplyInstructions] = useState(defaultTextReply),
     [confirm, setConfirm] = useState(false),
     [secrets, setSecrets] = useState<Record<string, string>>({});
   const current = data.agents.find((a) => a.id === selected);
@@ -165,6 +166,9 @@ export function Agents({
               <div>
                 {dirty && <small className="muted">Unsaved changes</small>}
                 <Status value={runtimeStatus} />
+                <Button variant="ghost" className="button danger-outline" disabled={Boolean(busy)} onClick={() => setConfirm(true)}>
+                  <Trash2 size={15} /> Delete agent
+                </Button>
                 <Button variant="ghost"
                   className="button primary"
                   disabled={Boolean(busy) || !dirty}
@@ -381,13 +385,6 @@ export function Agents({
                       app secret is required for the portal webhook.
                     </p>
                   </details>
-                  <Button variant="ghost"
-                    className="button danger-outline"
-                    disabled={Boolean(busy)}
-                    onClick={() => setConfirm(true)}
-                  >
-                    <Archive size={15} /> Archive agent
-                  </Button>
                 </>
               )}
             </div>
@@ -433,9 +430,9 @@ export function Agents({
                 setEdit({ ...values, id: result.id });
                 setTab("instructions");
                 setNewOpen(false);
-                setNewGreeting("");
-                setNewPrompt("");
-                setNewTextReplyInstructions("");
+                setNewGreeting(defaultGreeting);
+                setNewPrompt(defaultPrompt);
+                setNewTextReplyInstructions(defaultTextReply);
                 notify("Agent created.");
               } catch (e) {
                 setError((e as Error).message);
@@ -483,11 +480,10 @@ export function Agents({
         </Modal>
       )}
       {confirm && (
-        <Modal title="Archive this agent?" onClose={() => setConfirm(false)}>
+        <Modal title="Delete this agent?" onClose={() => setConfirm(false)}>
           <div className="modal-content">
             <p>
-              The agent will stop accepting calls. Its configuration, call history
-              and shared workspace knowledge will be preserved.
+              {current?.name} will be removed from the list and stop accepting calls. Its configuration and call history will be archived, and workspace knowledge will be preserved. A linked WhatsApp device will remain connected.
             </p>
             <div className="modal-actions">
               <Button variant="ghost" className="button" onClick={() => setConfirm(false)}>
@@ -506,7 +502,7 @@ export function Agents({
                     setEdit(next || defaultAgent());
                     setSecrets({});
                     await refresh();
-                    notify("Agent archived.");
+                    notify("Agent deleted.");
                   } catch (e) {
                     setError((e as Error).message);
                     setConfirm(false);
@@ -515,7 +511,7 @@ export function Agents({
                   }
                 }}
               >
-                {busy ? "Working…" : "Archive agent"}
+                {busy ? "Working…" : "Delete agent"}
               </Button>
             </div>
           </div>

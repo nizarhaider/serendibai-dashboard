@@ -17,6 +17,7 @@ import { getData } from "@/lib/data";
 import { canAccessSection, resourceTools, standardTools, toolNames } from "@/lib/permissions";
 import { getCustomers } from "@/lib/customers";
 import { sendInvitation } from "@/lib/invitations";
+import { defaultGreeting, defaultPrompt, defaultTextReply } from "@/lib/agent-defaults";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -176,7 +177,7 @@ async function handler(
           await sql.transaction([
             sql`insert into customers(id,business_name,contact_name,email,portal_read_only,portal_tools) values(${customerId},${b.business_name},${b.contact_name},${b.email},${b.read_only},${b.allowed_tools})`,
             sql`insert into portal_users(id,email,password_hash,customer_id,display_name) values(${userId},${b.email},${passwordHash},${customerId},${b.contact_name})`,
-            sql`insert into portal_agents(customer_id,name,company_name,phone_number_id,tools) values(${customerId},${b.business_name + " agent"},${b.business_name},'',${[...standardTools, ...b.allowed_tools]})`,
+            sql`insert into portal_agents(customer_id,name,company_name,phone_number_id,tools,greeting,system_prompt,text_reply_instructions) values(${customerId},${b.business_name + " agent"},${b.business_name},'',${[...standardTools, ...b.allowed_tools]},${defaultGreeting},${defaultPrompt},${defaultTextReply})`,
           ]);
         }
         await audit(customerId, "Customer created", b.business_name);
