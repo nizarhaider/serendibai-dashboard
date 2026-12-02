@@ -53,7 +53,7 @@ export function PortalShell({ account, children }: { account: Account; children:
         </ListItemButton>)}</List>
       </Box>;
     })}
-    {account.support_admin && <button className="button" onClick={async () => { try { await api("support-workspace", "POST", { customer_id: null }); window.location.href = "/admin"; } catch (e) { setError((e as Error).message); } }}>Return to admin</button>}
+    {account.support_admin && <button className="button support-return" onClick={async () => { try { await api("support-workspace", "POST", { customer_id: null }); window.location.href = "/admin"; } catch (e) { setError((e as Error).message); } }}>Return to admin</button>}
     <Box className="berry-user"><Avatar sx={{ bgcolor: "primary.light", color: "primary.dark", width: 36, height: 36 }}>{initials}</Avatar><Box sx={{ minWidth: 0, flex: 1 }}><strong>{account.display_name || "Workspace member"}</strong><small>{account.email}</small></Box><IconButton aria-label="Sign out" size="small" onClick={async () => { try { await api("logout", "POST"); window.location.href = "/login"; } catch (e) { setError((e as Error).message); } }}><LogOut size={18} /></IconButton></Box>
   </Box>;
   return <AccountContext.Provider value={account}><Box className="berry-shell">

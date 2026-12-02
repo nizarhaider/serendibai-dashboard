@@ -2836,3 +2836,6 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .customer-card-header small { margin-top:6px; color:var(--portal-muted); overflow-wrap:anywhere; }
 .customer-card > details > summary { padding:14px 24px; border-top:1px solid var(--portal-border); cursor:pointer; color:var(--portal-muted); }
 @media (max-width:560px) { .customer-card-header { padding:18px; flex-wrap:wrap; } .customer-card > details > summary { padding-inline:18px; } }
+
+.support-return { background: var(--portal-raised); color: var(--portal-text); border-color: var(--portal-border); }
+.support-return:hover { background: var(--portal-accent-hover); color: var(--portal-text); border-color: var(--portal-accent); }
