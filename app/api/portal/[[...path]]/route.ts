@@ -429,7 +429,7 @@ async function handler(
           return Response.json({ ok: true });
         }
         if (method === "DELETE") {
-          await sql`update portal_products set image=null,image_type=null,updated_at=now() where id=${id} and customer_id=${customer}`;
+          await sql`update portal_products set image=null,image_type=null,website_image_url='',updated_at=now() where id=${id} and customer_id=${customer}`;
           return Response.json({ ok: true });
         }
       }
