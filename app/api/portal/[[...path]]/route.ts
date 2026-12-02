@@ -317,12 +317,7 @@ async function handler(
         return Response.json({ok:true, emails, whatsapp_numbers:numbers});
       }
     }
-    if (route === "website" && method === "PUT") {
-      if (!canAccessSection(user, "knowledge")) throw new ApiError("This page is not available for your account.", 403);
-      const { website_url } = z.object({ website_url: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).refine(value => !value || (!new URL(value).username && !new URL(value).password), "Remove credentials from the URL.") }).parse(await request.json());
-      await sql`update customers set website_url=${website_url} where id=${customer}`;
-      return Response.json({ ok: true });
-    }
+
     if (route === "message-threads" && method === "PATCH") {
       const b = z.object({ contact_phone: z.string().min(1).max(80), category: z.enum(["New inquiry", "Sales", "Support", "Product question", "Booking", "Other"]).optional(), status: z.enum(["Open", "Waiting", "Resolved"]).optional() }).refine(value => value.category || value.status).parse(await request.json());
       await sql`insert into portal_message_threads(customer_id,contact_phone,category,status) values(${customer},${b.contact_phone},${b.category || "New inquiry"},${b.status || "Open"}) on conflict(customer_id,contact_phone) do update set category=coalesce(${b.category || null},portal_message_threads.category),status=coalesce(${b.status || null},portal_message_threads.status),updated_at=now()`;
@@ -410,7 +405,8 @@ async function handler(
       if (id === "import-website" && method === "POST") {
         if (!canAccessSection(user, "catalogue")) throw new ApiError("This page is not available for your account.", 403);
         if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("Website import is unavailable.", 503);
-        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer }), signal: AbortSignal.timeout(45000) });
+        const { website_url } = z.object({ website_url: z.url({ protocol: /^https?$/ }).max(800).refine(value => !new URL(value).username && !new URL(value).password, "Remove credentials from the URL.") }).parse(await request.json());
+        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer, website: website_url, kind: "products" }), signal: AbortSignal.timeout(45000) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new ApiError(result.detail || "Website import failed. Your catalogue was not changed.");
         await audit(customer, "Website catalogue imported", `${result.count} products`);
@@ -466,6 +462,16 @@ async function handler(
       }
     }
     if (route === "documents") {
+      if (id === "import-website" && method === "POST") {
+        if (!canAccessSection(user, "knowledge")) throw new ApiError("This page is not available for your account.", 403);
+        if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("Website import is unavailable.", 503);
+        const { website_url } = z.object({ website_url: z.url({ protocol: /^https?$/ }).max(800).refine(value => !new URL(value).username && !new URL(value).password, "Remove credentials from the URL.") }).parse(await request.json());
+        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer, website: website_url, kind: "knowledge" }), signal: AbortSignal.timeout(45000) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new ApiError(result.detail || "Website import failed.");
+        await audit(customer, "Website knowledge imported", `${result.count} pages`);
+        return Response.json(result);
+      }
       if (method === "POST") {
         if (Number(request.headers.get("content-length")) > 5500000)
           throw new ApiError("Maximum upload size is 5 MB.", 413);

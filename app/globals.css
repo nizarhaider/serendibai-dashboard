@@ -2839,3 +2839,10 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 
 .support-return { background: var(--portal-raised); color: var(--portal-text); border-color: var(--portal-border); }
 .support-return:hover { background: var(--portal-accent-hover); color: var(--portal-text); border-color: var(--portal-accent); }
+
+.website-import-url { display: block; color: var(--portal-text); }
+.website-import-url .MuiOutlinedInput-root { margin-top: 8px; background: var(--portal-raised); color: var(--portal-text); }
+.website-import-url .MuiOutlinedInput-notchedOutline { border-color: var(--portal-border); }
+
+.website-import-url input { color: var(--portal-text) !important; -webkit-text-fill-color: var(--portal-text); }
+.website-import-url input::placeholder { color: var(--portal-muted); opacity: 1; -webkit-text-fill-color: var(--portal-muted); }
