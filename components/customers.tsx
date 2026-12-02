@@ -66,7 +66,7 @@ export function Customers({ initial }: { initial: Customer[] }) {
           <div className="panel-heading">
             <div>
               <h2>New customer</h2>
-              <p>The customer receives a password setup link, then connects WhatsApp before entering the workspace.</p>
+              <p>The customer receives a password setup link, then connects WhatsApp before entering the workspace. Enable order notifications in their workspace settings.</p>
             </div>
           </div>
           <form
@@ -133,35 +133,13 @@ export function Customers({ initial }: { initial: Customer[] }) {
             .includes(query.toLowerCase()),
         )
         .map((customer) => (
-          <details className="panel customer-card" key={customer.id}>
-            <summary>
-              <span>
-                <strong>{customer.business_name}</strong>
-                <small>
-                  {customer.users.map((user) => user.email).join(", ") ||
-                    "No users assigned"}
-                </small>
-              </span>
-              <span className="tag">
-                {customer.read_only ? "View only" : "Workspace access"}
-              </span>
-            </summary>
-            <div className="customer-access">
+          <div className="panel customer-card" key={customer.id}>
+            <div className="customer-card-header">
+              <span><strong>{customer.business_name}</strong><small>{customer.users.map((user) => user.email).join(", ") || "No users assigned"}</small></span>
               <Button variant="ghost" className="button primary" disabled={!!busy} onClick={async () => { setBusy(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setBusy(""); } }}>Open workspace</Button>
-              <h3>Start an allowance</h3>
-              <p className="muted">Starting a new allowance resets usage from now.</p>
-              <form className="customer-create" onSubmit={async event => {
-                event.preventDefault();
-                const form = event.currentTarget, values = new FormData(form);
-                setBusy(customer.id); setError(""); setMessage("");
-                try { await api(`customers/${customer.id}/allowance`, "PUT", { minutes: Number(values.get("minutes")), messages: Number(values.get("messages")) }); form.reset(); setMessage(`${customer.business_name} allowance started.`); }
-                catch (e) { setError((e as Error).message); }
-                finally { setBusy(""); }
-              }}>
-                <label>Minutes<Input name="minutes" type="number" min="0" max="1000000" step="0.01" required /></label>
-                <label>Messages<Input name="messages" type="number" min="0" max="10000000" step="1" required /></label>
-                <Button variant="ghost" className="button primary" disabled={!!busy}>Start allowance</Button>
-              </form>
+            </div>
+            <details><summary>Manage users and access</summary>
+            <div className="customer-access">
               <h3>Users</h3>
               <p className="muted">Each user invited here shares this workspace’s feature access.</p>
               {!customer.users.length && (
@@ -244,7 +222,8 @@ export function Customers({ initial }: { initial: Customer[] }) {
                 finally { setBusy(""); }
               }}>{busy === `delete:${customer.id}` ? "Deleting…" : "Delete workspace"}</Button>
             </div>
-          </details>
+            </details>
+          </div>
         ))}
       {!customers.some((customer) =>
         `${customer.business_name} ${customer.users.map((user) => user.email).join(" ")}`

@@ -1,10 +1,11 @@
 "use client";
 
 import Card from "@mui/material/Card";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Customer } from "@/lib/types";
-import { Status } from "./portal";
+import { api, Status } from "./portal";
 
 type UsageRequest = Record<string, unknown>;
 type UsageBucket = { request_count: number; total_tokens: number; input_tokens: number; output_tokens: number; input_audio_tokens?: number; output_audio_tokens?: number; audio_seconds?: number; requests?: UsageRequest[][] };
@@ -76,6 +77,8 @@ function usageBreakdown(model: string, bucket: UsageBucket) {
 }
 
 export function AdminOverview({ customers }: { customers: Customer[] }) {
+  const [error, setError] = useState("");
+  const [opening, setOpening] = useState("");
   const connections = customers.flatMap(customer => customer.connections.map(connection => ({ ...connection, workspace: customer.business_name })));
   const callsPlaced = customers.reduce((total, customer) => total + customer.calls, 0);
   const callMinutes = customers.reduce((total, customer) => total + customer.call_minutes, 0);
@@ -163,9 +166,10 @@ export function AdminOverview({ customers }: { customers: Customer[] }) {
     <div className="admin-sections">
       <Card component="section" className="panel admin-section admin-workspaces">
         <div className="panel-heading"><div><h2>Customer workspaces</h2><p>Manage access, agents, and call activity.</p></div><Link href="/admin" className="button">Manage customers</Link></div>
+        {error && <p role="alert">{error}</p>}
         {customers.length ? customers.map(customer => <div className="admin-row" key={customer.id}>
           <div className="admin-row-main"><strong>{customer.business_name}</strong><small>{customer.users.length} users <span>·</span> {customer.agents} agents <span>·</span> {customer.calls} calls</small></div>
-          <div className="admin-row-actions"><Link href={`/dashboard?workspace=${customer.id}`} className="admin-row-action">View calls <ArrowUpRight size={15} /></Link><Link href={`/agents?workspace=${customer.id}`} className="admin-row-action">Manage agents <ArrowUpRight size={15} /></Link></div>
+          <div className="admin-row-actions"><button className="button primary" disabled={!!opening} onClick={async () => { setOpening(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setOpening(""); } }}>Open workspace</button><Link href={`/dashboard?workspace=${customer.id}`} className="admin-row-action">View calls <ArrowUpRight size={15} /></Link><Link href={`/agents?workspace=${customer.id}`} className="admin-row-action">Manage agents <ArrowUpRight size={15} /></Link></div>
         </div>) : <p className="admin-empty">No customer workspaces yet.</p>}
       </Card>
       <Card component="section" className="panel admin-section admin-connections">
