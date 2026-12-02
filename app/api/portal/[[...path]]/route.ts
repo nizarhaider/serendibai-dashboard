@@ -443,7 +443,7 @@ async function handler(
         const saved = await sql.transaction(
           rows.map((b) =>
             b.id
-              ? sql`update portal_products set name=${b.name},sku=${b.sku},description=${b.description},category=${b.category},unit=${b.unit},price=${b.price},currency=${b.currency},stock=${b.stock},status=${b.status},updated_at=now() where id=${b.id} and customer_id=${customer} returning id`
+              ? sql`update portal_products set name=${b.name},sku=${b.sku},description=${b.description},category=${b.category},unit=${b.unit},price=${b.price},currency=${b.currency},website_in_stock=case when stock is distinct from ${b.stock} then null else website_in_stock end,stock=${b.stock},status=${b.status},updated_at=now() where id=${b.id} and customer_id=${customer} returning id`
               : sql`insert into portal_products(customer_id,name,sku,description,category,unit,price,currency,stock,status) values(${customer},${b.name},${b.sku},${b.description},${b.category},${b.unit},${b.price},${b.currency},${b.stock},${b.status}) returning id`,
           ),
         );
