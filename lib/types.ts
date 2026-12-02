@@ -46,6 +46,8 @@ export type Product = {
   currency: string;
   stock: number | null;
   image_available?: boolean;
+  website_id?: string | null;
+  website_in_stock?: boolean | null;
   status: string;
 };
 export type Document = {

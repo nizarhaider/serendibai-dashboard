@@ -550,7 +550,7 @@ export function Resources({
                             : `${p.currency} ${number(p.price)} / ${p.unit}`}
                         </TableCell>
                         <TableCell>
-                          {p.stock == null ? "Unlimited" : number(p.stock)}
+                          {p.website_id ? p.website_in_stock === true ? "In stock" : p.website_in_stock === false ? "Out of stock" : "Not specified" : p.stock == null ? "Unlimited" : number(p.stock)}
                         </TableCell>
                         <TableCell>
                           <span
@@ -665,7 +665,7 @@ export function Resources({
       )}
       {websiteImport && <Modal title="Import from website" onClose={() => setWebsiteImport(false)}>
         <div className="modal-content">
-          <p>{knowledge ? "Import website information such as policies, delivery and contact details into a searchable document." : "Import products from a WooCommerce website. Import again to update them and remove website products no longer listed. Manually added products stay unchanged."}</p>
+          <p>{knowledge ? "Import website information such as policies, delivery and contact details into a searchable document." : "Import products from a supported store or public product pages. Full imports remove website products no longer listed; partial imports keep existing products. Manually added products stay unchanged."}</p>
           <label className="website-import-url">Website URL<Input aria-label="Website URL" type="url" placeholder="https://example.com" value={website} onChange={event => setWebsite(event.target.value)} /></label>
           <div className="modal-actions">
             <Button variant="ghost" className="button" onClick={() => setWebsiteImport(false)}>Cancel</Button>
@@ -673,7 +673,7 @@ export function Resources({
               setBusy(true); setError("");
               try {
                 const result = await api(`${knowledge ? "documents" : "products"}/import-website`, "POST", { website_url: website.trim() });
-                setWebsiteImport(false); await refresh(); notify(knowledge ? `Website knowledge imported from ${result.count} pages.` : `${result.count} website products imported.`);
+                setWebsiteImport(false); await refresh(); notify(knowledge ? `Website knowledge imported from ${result.count} pages.` : `${result.count} products imported from ${result.source || "website"}.${result.complete === false ? " This may be a partial import; existing products were kept." : ""}`);
               } catch (e) { setError((e as Error).message); setWebsiteImport(false); }
               finally { setBusy(false); }
             }}>{busy ? "Importing…" : knowledge ? "Import knowledge" : "Import products"}</Button>
