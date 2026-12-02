@@ -147,6 +147,7 @@ export function Customers({ initial }: { initial: Customer[] }) {
               </span>
             </summary>
             <div className="customer-access">
+              <Button variant="ghost" className="button primary" disabled={!!busy} onClick={async () => { setBusy(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setBusy(""); } }}>Open workspace</Button>
               <h3>Start an allowance</h3>
               <p className="muted">Starting a new allowance resets usage from now.</p>
               <form className="customer-create" onSubmit={async event => {

@@ -12,6 +12,7 @@ alter table portal_notification_settings add column if not exists whatsapp_numbe
 update portal_notification_settings set emails=case when email_enabled and email<>'' then array[email] else array[]::text[] end where emails is null;
 update portal_notification_settings set whatsapp_numbers=case when whatsapp_enabled and whatsapp_phone<>'' then array[whatsapp_phone] else array[]::text[] end where whatsapp_numbers is null;
 create table if not exists portal_sessions (token_hash text primary key, user_id uuid not null references portal_users(id) on delete cascade, expires_at timestamptz not null);
+alter table portal_sessions add column if not exists support_customer_id uuid references customers(id) on delete set null;
 create table if not exists portal_setup_tokens (token_hash text primary key, customer_id uuid not null references customers(id), expires_at timestamptz not null);
 create table if not exists portal_invitations (user_id uuid primary key references portal_users(id) on delete cascade, token_hash text not null unique, expires_at timestamptz not null, sent_at timestamptz);
 create table if not exists portal_rate_limits (key text primary key, attempts integer not null default 1, expires_at timestamptz not null);

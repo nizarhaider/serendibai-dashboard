@@ -95,6 +95,19 @@ async function handler(
       customer = user.customer_id,
       sql = db();
     if (method !== "GET") await rateLimit(`write:${user.id}`, 120, 60);
+    if (route === "support-workspace" && method === "POST") {
+      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
+      const { customer_id } = z.object({ customer_id: uuid.nullable() }).parse(await request.json());
+      if (customer_id) {
+        const [target] = await sql`select id from customers c where c.id=${customer_id} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
+        if (!target) throw new ApiError("Customer workspace not found.", 404);
+      }
+      const store = await cookies();
+      const updated = await sql`update portal_sessions set support_customer_id=${customer_id} where token_hash=${digest(store.get("portal_session")?.value || "")} and user_id=${user.id} and exists(select 1 from portal_users where id=${user.id} and is_admin) returning token_hash`;
+      if (!updated.length) throw new ApiError("Administrator access required.", 403);
+      await audit(customer_id || customer, customer_id ? "Admin support access started" : "Admin support access ended", user.email);
+      return Response.json({ ok: true });
+    }
     if (route === "customers") {
       if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
       if (method === "GET") return Response.json(await getCustomers(), { headers: { "Cache-Control": "private, no-store" } });
@@ -207,6 +220,7 @@ async function handler(
       }
       throw new ApiError("Not found.", 404);
     }
+    if (user.support_admin && method !== "GET" && route !== "logout") await audit(customer, "Admin support action attempted", `${user.email} · ${method} ${route || ""}`);
     if (user.is_admin && !["data", "logout", "agents"].includes(route || "")) throw new ApiError("Customer workspace access required.", 403);
     if (!user.is_admin && !user.onboarding_completed && !["onboarding", "logout"].includes(route || ""))
       throw new ApiError("Complete WhatsApp onboarding before opening the workspace.", 403);

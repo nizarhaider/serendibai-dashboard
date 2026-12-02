@@ -10,7 +10,7 @@ import { canAccessSection } from "@/lib/permissions";
 import type { PortalData } from "@/lib/types";
 import { api, apiWithCache, cacheIsFresh, pages, saveCachedApi } from "./portal";
 
-type Account = Pick<PortalData, "business_name" | "display_name" | "email" | "is_admin" | "read_only" | "allowed_tools">;
+type Account = Pick<PortalData, "business_name" | "display_name" | "email" | "cache_scope" | "support_admin" | "is_admin" | "read_only" | "allowed_tools">;
 
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
@@ -21,17 +21,17 @@ export function PortalShell({ account, children }: { account: Account; children:
   const section = usePathname().split("/")[1];
   useEffect(() => {
     const warm = async (path: string) => {
-      const data = await apiWithCache(path, account.email);
+      const data = await apiWithCache(path, account.cache_scope);
       await updateSWR(path, data, { revalidate: false });
     };
     const sections = pages.map(page => page.href).filter(name => canAccessSection(account, name) && !["outbound", "admin"].includes(name));
     const tasks: Promise<unknown>[] = sections.map(name => warm(`data?section=${name}`));
     if (canAccessSection(account, "connections")) tasks.push(warm("connections"));
     if (!account.is_admin && !account.read_only && canAccessSection(account, "outbound")) {
-      if (!cacheIsFresh("/api/outbound", account.email)) tasks.push(fetch("/api/outbound").then(async response => {
+      if (!cacheIsFresh("/api/outbound", account.cache_scope)) tasks.push(fetch("/api/outbound").then(async response => {
         if (!response.ok) return;
         const data = await response.json();
-        saveCachedApi("/api/outbound", account.email, data);
+        saveCachedApi("/api/outbound", account.cache_scope, data);
       }));
     }
     if (account.is_admin) tasks.push(warm("customers"));
@@ -43,7 +43,7 @@ export function PortalShell({ account, children }: { account: Account; children:
   const initials = (account.display_name || account.business_name).charAt(0).toUpperCase();
   const navigation = <Box sx={{ width: 260, height: "100%", display: "flex", flexDirection: "column", p: 2 }}>
     <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><Link className="berry-brand" href="/dashboard"><span className="brand-icon"><AudioLines size={22} /></span>SerendibAI</Link><IconButton aria-label="Close navigation" onClick={() => setMobile(false)} sx={{ display: { md: "none" } }}><X size={20} /></IconButton></Box>
-    <Box className="berry-workspace"><Avatar sx={{ bgcolor: "secondary.light", color: "secondary.dark", width: 38, height: 38 }}>{account.business_name.charAt(0)}</Avatar><Box><strong>{account.is_admin ? "Administration" : account.business_name}</strong><small>{account.is_admin ? "Portal oversight" : account.read_only ? "View-only workspace" : "Your workspace"}</small></Box></Box>
+    <Box className="berry-workspace"><Avatar sx={{ bgcolor: "secondary.light", color: "secondary.dark", width: 38, height: 38 }}>{account.business_name.charAt(0)}</Avatar><Box><strong>{account.is_admin ? "Administration" : account.business_name}</strong><small>{account.is_admin ? "Portal oversight" : account.support_admin ? "Admin support access" : account.read_only ? "View-only workspace" : "Your workspace"}</small></Box></Box>
     {["Daily work", "Setup", "Administration"].map(group => {
       const items = nav.filter(item => item.group === group);
       return items.length > 0 && <Box component="nav" aria-label={group} key={group} sx={{ mb: 2 }}>
@@ -53,6 +53,7 @@ export function PortalShell({ account, children }: { account: Account; children:
         </ListItemButton>)}</List>
       </Box>;
     })}
+    {account.support_admin && <button className="button" onClick={async () => { try { await api("support-workspace", "POST", { customer_id: null }); window.location.href = "/admin"; } catch (e) { setError((e as Error).message); } }}>Return to admin</button>}
     <Box className="berry-user"><Avatar sx={{ bgcolor: "primary.light", color: "primary.dark", width: 36, height: 36 }}>{initials}</Avatar><Box sx={{ minWidth: 0, flex: 1 }}><strong>{account.display_name || "Workspace member"}</strong><small>{account.email}</small></Box><IconButton aria-label="Sign out" size="small" onClick={async () => { try { await api("logout", "POST"); window.location.href = "/login"; } catch (e) { setError((e as Error).message); } }}><LogOut size={18} /></IconButton></Box>
   </Box>;
   return <AccountContext.Provider value={account}><Box className="berry-shell">

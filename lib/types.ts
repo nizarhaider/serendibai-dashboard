@@ -123,6 +123,8 @@ export type Message = {
   created_at: string;
 };
 export type PortalData = {
+  cache_scope: string;
+  support_admin: boolean;
   website_url?: string;
   business_name: string;
   display_name: string;

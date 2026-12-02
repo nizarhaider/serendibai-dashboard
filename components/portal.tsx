@@ -302,7 +302,7 @@ export function Portal({
       try {
         const result = await api(
           `data?section=${section}&days=${nextDays}${nextAgent ? `&agent=${nextAgent}` : ""}${data.is_admin && workspace && ["agents", "dashboard"].includes(section) ? `&workspace=${encodeURIComponent(workspace)}` : ""}`,
-          "GET", undefined, data.email,
+          "GET", undefined, data.cache_scope,
         );
         if (id === refreshId.current) {
           if (nextDays === 30 && !nextAgent) {
@@ -316,7 +316,7 @@ export function Portal({
         if (id === refreshId.current) setBusy(false);
       }
     },
-    [days, agent, section, workspace, data.is_admin, data.email, mutate],
+    [days, agent, section, workspace, data.is_admin, data.cache_scope, mutate],
   );
   async function refreshPage() {
     if (section === "admin" || (data.is_admin && section === "dashboard" && !workspace)) {
@@ -434,7 +434,7 @@ export function Portal({
           ) : section === "messages" ? (
             <MessageHistory data={data} />
           ) : section === "connections" ? (
-            <Connections agents={data.agents} cacheScope={data.email} />
+            <Connections agents={data.agents} cacheScope={data.cache_scope} />
           ) : section === "settings" ? (
             <Notifications />
           ) : section === "admin" ? (
@@ -442,7 +442,7 @@ export function Portal({
           ) : section === "agents" ? (
             <Agents data={data} refresh={refresh} notify={notify} customers={initialCustomers} workspace={workspace} />
           ) : section === "outbound" ? (
-            <Outbound cacheScope={data.email} />
+            <Outbound cacheScope={data.cache_scope} />
           ) : section === "appointments" ? (
             <Appointments data={data} refresh={refresh} />
           ) : section === "orders" ? (
