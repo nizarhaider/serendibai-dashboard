@@ -9,7 +9,7 @@ import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { api } from "./portal";
 
-type Settings = { order_enabled: boolean; emails: string[]; whatsapp_numbers: string[]; workspace_email: string };
+type Settings = { order_enabled: boolean; appointment_enabled: boolean; emails: string[]; whatsapp_numbers: string[]; workspace_email: string };
 export function Notifications() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [email, setEmail] = useState("");
@@ -33,7 +33,8 @@ export function Notifications() {
   return <Card className="panel notification-settings">
     <h2>Notifications</h2><p>Choose what to receive and where to send it.</p>
     <label className="message-reply-toggle"><span>New orders</span><Switch aria-label="New orders" checked={settings.order_enabled} onCheckedChange={checked => update({order_enabled: checked})} /></label>
-    {settings.order_enabled && <>
+    <label className="message-reply-toggle"><span>New appointments</span><Switch aria-label="New appointments" checked={settings.appointment_enabled} onCheckedChange={checked => update({appointment_enabled: checked})} /></label>
+    {(settings.order_enabled || settings.appointment_enabled) && <>
       <div className="notification-section"><h3>Email addresses</h3>
         {settings.workspace_email && !settings.emails.includes(settings.workspace_email.toLowerCase()) && <Button variant="outline" className="button" onClick={() => addEmail(settings.workspace_email)}>Add workspace email ({settings.workspace_email})</Button>}
         <div className="notification-add"><Input aria-label="Email address" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /><Button variant="outline" className="button" onClick={() => addEmail(email)}>Add</Button></div>
@@ -48,6 +49,6 @@ export function Notifications() {
     </>}
     <h3>Human handoff</h3><p>Create a label named Manual in WhatsApp Business, then apply it to chats where your team should reply.</p>
     {error && <p role="alert">{error}</p>}{saved && <p role="status">Settings saved.</p>}
-    <Button className="button primary" disabled={busy || (settings.order_enabled && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api("notifications", "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
+    <Button className="button primary" disabled={busy || ((settings.order_enabled || settings.appointment_enabled) && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api("notifications", "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
   </Card>;
 }
