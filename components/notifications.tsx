@@ -35,7 +35,7 @@ export function Notifications() {
     <label className="message-reply-toggle"><span>New orders</span><Switch aria-label="New orders" checked={settings.order_enabled} onCheckedChange={checked => update({order_enabled: checked})} /></label>
     {settings.order_enabled && <>
       <div className="notification-section"><h3>Email addresses</h3>
-        {!settings.emails.includes(settings.workspace_email.toLowerCase()) && <Button variant="outline" className="button" onClick={() => addEmail(settings.workspace_email)}>Add workspace email ({settings.workspace_email})</Button>}
+        {settings.workspace_email && !settings.emails.includes(settings.workspace_email.toLowerCase()) && <Button variant="outline" className="button" onClick={() => addEmail(settings.workspace_email)}>Add workspace email ({settings.workspace_email})</Button>}
         <div className="notification-add"><Input aria-label="Email address" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /><Button variant="outline" className="button" onClick={() => addEmail(email)}>Add</Button></div>
         {settings.emails.map(value => <div className="notification-recipient" key={value}><span>{value}</span><Button variant="ghost" className="icon-button" aria-label={`Remove ${value}`} onClick={() => update({ emails: settings.emails.filter(item => item !== value) })}><Trash2 size={16} /></Button></div>)}
       </div>

@@ -312,8 +312,8 @@ async function handler(
     if (route === "notifications") {
       if (method === "GET") {
         const [settings] = await sql`select order_enabled,emails,whatsapp_numbers from portal_notification_settings where customer_id=${customer}`;
-        const [account] = await sql`select email from customers where id=${customer}`;
-        return Response.json({ order_enabled: settings?.order_enabled || false, emails: settings?.emails || [], whatsapp_numbers: settings?.whatsapp_numbers || [], workspace_email: account?.email || user.email });
+        const [account] = await sql`select coalesce(nullif(c.email,''),(select email from portal_users where customer_id=c.id and not is_admin order by created_at limit 1),'') as email from customers c where c.id=${customer}`;
+        return Response.json({ order_enabled: settings?.order_enabled || false, emails: settings?.emails || [], whatsapp_numbers: settings?.whatsapp_numbers || [], workspace_email: account?.email || "" });
       }
       if (method === "PUT") {
         const b = z.object({order_enabled:z.boolean(), emails:z.array(z.email().max(250)).max(20), whatsapp_numbers:z.array(z.string().max(30)).max(20)}).parse(await request.json());

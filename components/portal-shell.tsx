@@ -58,7 +58,7 @@ export function PortalShell({ account, children }: { account: Account; children:
   </Box>;
   return <AccountContext.Provider value={account}><Box className="berry-shell">
     <a href="#main-content" className="skip-link">Skip to content</a>
-    <AppBar position="fixed" color="inherit" elevation={0} className="berry-appbar"><Toolbar className="berry-toolbar"><IconButton aria-label="Open navigation" onClick={() => setMobile(true)} sx={{ display: { md: "none" }, mr: 1 }}><Menu size={21} /></IconButton><Typography variant="body2" color="text.secondary">{account.is_admin ? "Administration" : account.business_name} / <strong>{title}</strong></Typography></Toolbar></AppBar>
+    <AppBar position="fixed" color="inherit" elevation={0} className="berry-appbar"><Toolbar className="berry-toolbar"><IconButton aria-label="Open navigation" onClick={() => setMobile(true)} sx={{ display: { md: "none" }, mr: 1 }}><Menu size={21} /></IconButton><Typography variant="body2" color="text.secondary">{account.is_admin ? "Administration" : account.support_admin ? `Admin support · ${account.business_name}` : account.business_name} / <strong>{title}</strong></Typography></Toolbar></AppBar>
     <Drawer variant="permanent" open sx={{ display: { xs: "none", md: "block" }, "& .MuiDrawer-paper": { width: 260, border: 0 } }}>{navigation}</Drawer>
     <Drawer variant="temporary" open={mobile} onClose={() => setMobile(false)} sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: 260 } }}>{navigation}</Drawer>
     <Box component="main" id="main-content" className="berry-main">{error && <div role="alert">{error}</div>}{children}</Box>
