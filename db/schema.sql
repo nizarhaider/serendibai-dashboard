@@ -54,6 +54,9 @@ create table if not exists portal_products (id uuid primary key default gen_rand
 alter table portal_products add column if not exists unit text not null default 'unit';
 alter table portal_products add column if not exists image bytea;
 alter table portal_products add column if not exists image_type text;
+alter table portal_products add column if not exists website_id text;
+alter table portal_products add column if not exists website_image_url text not null default '';
+create unique index if not exists portal_products_website on portal_products(customer_id,website_id) where website_id is not null;
 create index if not exists portal_products_customer on portal_products(customer_id);
 create table if not exists portal_calls (id text primary key, customer_id uuid not null references customers(id), agent_id uuid references portal_agents(id), customer_phone text, status text not null, transcript text, duration_seconds numeric, tokens integer, usage jsonb, events jsonb, recording_url text, source text not null default 'runtime', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 alter table portal_calls add column if not exists usage jsonb;

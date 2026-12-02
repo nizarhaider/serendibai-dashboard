@@ -402,11 +402,21 @@ async function handler(
       }
     }
     if (route === "products") {
+      if (id === "import-website" && method === "POST") {
+        if (!canAccessSection(user, "catalogue")) throw new ApiError("This page is not available for your account.", 403);
+        if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("Website import is unavailable.", 503);
+        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer }), signal: AbortSignal.timeout(45000) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new ApiError(result.detail || "Website import failed. Your catalogue was not changed.");
+        await audit(customer, "Website catalogue imported", `${result.count} products`);
+        return Response.json(result);
+      }
       if (id && path[2] === "image") {
         uuid.parse(id);
         if (method === "GET") {
-          const [row] = await sql`select image,image_type from portal_products where id=${id} and customer_id=${customer} and image is not null`;
+          const [row] = await sql`select image,image_type,website_image_url from portal_products where id=${id} and customer_id=${customer} and (image is not null or website_image_url<>'')`;
           if (!row) throw new ApiError("Product image not found.", 404);
+          if (!row.image) return Response.redirect(row.website_image_url);
           return new Response(row.image, { headers: { "Content-Type": row.image_type, "Cache-Control": "private, no-store" } });
         }
         if (method === "POST") {

@@ -60,6 +60,7 @@ export function Resources({
     } | null>(null),
     [editing, setEditing] = useState<Product[] | null>(null),
     [imported, setImported] = useState<Product[] | null>(null),
+    [websiteImport, setWebsiteImport] = useState(false),
     [photos, setPhotos] = useState<Record<string, File>>({});
   const picker = useRef<HTMLInputElement>(null),
     knowledge = section === "knowledge";
@@ -267,12 +268,13 @@ export function Resources({
       ) : (
         <section className="catalogue-banner">
           <div><h2>Import your catalogue</h2><p>Import a spreadsheet or add items with photos below. Agents can send photos when customers ask.</p></div>
+          <Button variant="ghost" className="button" disabled={busy} onClick={() => setWebsiteImport(true)}>Import from website</Button>
           <Button variant="ghost" className="button" onClick={template}><ArrowDownToLine size={16} /> Download template</Button>
           <Button variant="ghost" className="button primary" disabled={busy} onClick={() => picker.current?.click()}>{busy ? <Loader2 className="spin" size={16} /> : <ArrowUpFromLine size={16} />} Import Excel</Button>
         </section>
       )}
       {knowledge && <section className="catalogue-banner website-setting">
-        <div><h2>Website</h2><p>Your agents search this website when answering. Saving the link does not import products into your catalogue.</p></div>
+        <div><h2>Website</h2><p>Save your website, then use Import from website in Catalogue.</p></div>
         <Input aria-label="Website URL" type="url" placeholder="https://example.com" value={website} onChange={event => setWebsite(event.target.value)} />
         <Button variant="ghost" className="button primary" disabled={busy} onClick={saveWebsite}>Save website</Button>
       </section>}
@@ -678,6 +680,22 @@ export function Resources({
           </div>
         </Modal>
       )}
+      {websiteImport && <Modal title="Import from website" onClose={() => setWebsiteImport(false)}>
+        <div className="modal-content">
+          <p>Import products from your saved WooCommerce website. Import again to update them and remove products no longer on the website. Manually added products stay unchanged.</p>
+          <div className="modal-actions">
+            <Button variant="ghost" className="button" onClick={() => setWebsiteImport(false)}>Cancel</Button>
+            <Button variant="ghost" className="button primary" disabled={busy} onClick={async () => {
+              setBusy(true); setError("");
+              try {
+                const result = await api("products/import-website", "POST", {});
+                setWebsiteImport(false); await refresh(); notify(`${result.count} website products imported.`);
+              } catch (e) { setError((e as Error).message); setWebsiteImport(false); }
+              finally { setBusy(false); }
+            }}>{busy ? "Importing…" : "Import products"}</Button>
+          </div>
+        </div>
+      </Modal>}
       {imported && (
         <Modal
           title="Review your Excel import"
