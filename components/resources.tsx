@@ -5,8 +5,7 @@ import Image from "next/image";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "./ui/textarea";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -23,33 +22,6 @@ import {
 } from "lucide-react";
 import type { PortalData, Product } from "@/lib/types";
 import { api, Modal, number } from "./portal";
-
-type PaymentMethod = { name: string; details: string };
-function PaymentMethods({ notify }: { notify: (message: string) => void }) {
-  const [methods, setMethods] = useState<PaymentMethod[]>([]);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => { api("payment-methods").then(result => setMethods(result.payment_methods || [])).catch((e: Error) => setError(e.message)); }, []);
-  async function save(next: PaymentMethod[]) {
-    setBusy(true); setError("");
-    try { const result = await api("payment-methods", "PUT", { payment_methods: next }); setMethods(result.payment_methods); notify("Payment methods saved."); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
-  }
-  return <Card component="section" className="panel notification-settings">
-    <h2>Payment methods</h2>
-    <p>Add the ways customers can pay. Instructions and account details are shared with customers during ordering.</p>
-    {methods.map((item, index) => <div className="notification-section" key={`${item.name}-${index}`}>
-      <div className="notification-add"><Input aria-label="Payment method name" value={item.name} maxLength={100} onChange={e => setMethods(methods.map((value, i) => i === index ? { ...value, name: e.target.value } : value))} placeholder="e.g. Bank transfer" />
-      <Button variant="ghost" className="icon-button" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => save(methods.filter((_, i) => i !== index))}><Trash2 size={16} /></Button></div>
-      <Textarea aria-label={`${item.name || "Payment method"} instructions`} rows={3} maxLength={2000} value={item.details} onChange={e => setMethods(methods.map((value, i) => i === index ? { ...value, details: e.target.value } : value))} placeholder="Customer instructions or account details" />
-    </div>)}
-    <div className="notification-add"><Input aria-label="New payment method" value={name} maxLength={100} onChange={e => setName(e.target.value)} placeholder="Add a method, e.g. Card" /><Button variant="outline" className="button" disabled={!name.trim() || methods.length >= 10} onClick={() => { setMethods([...methods, { name: name.trim(), details: "" }]); setName(""); }}>Add</Button></div>
-    {error && <p className="error" role="alert">{error}</p>}
-    <Button className="button primary" disabled={busy} onClick={() => save(methods)}>{busy ? "Saving…" : "Save payment methods"}</Button>
-  </Card>;
-}
 
 const blank = (): Product => ({
   name: "",
@@ -275,7 +247,6 @@ export function Resources({
       )}
       {knowledge ? (
         <>
-        <PaymentMethods notify={notify} />
         <section className="catalogue-banner knowledge-banner">
           <div><h2>Add to your knowledge library</h2><p>Fill in the template’s answer column, remove unused rows and upload it here.</p></div>
           <Button variant="ghost" className="button" disabled={busy} onClick={() => { setWebsite(""); setWebsiteImport(true); }}>Import from website</Button>

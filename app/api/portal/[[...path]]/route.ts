@@ -287,7 +287,7 @@ async function handler(
           .max(90)
           .parse(url.searchParams.get("days") || 30),
         filter = url.searchParams.get("agent");
-      const section = z.enum(["dashboard", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections", "settings"]).parse(url.searchParams.get("section") || "dashboard");
+      const section = z.enum(["dashboard", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections", "settings", "payments"]).parse(url.searchParams.get("section") || "dashboard");
       if (!canAccessSection(user, section)) throw new ApiError("This page is not available for your account.", 403);
       return Response.json(
         await getData(
@@ -320,6 +320,7 @@ async function handler(
     }
 
     if (route === "payment-methods") {
+      if (!canAccessSection(user, "payments")) throw new ApiError("This page is not available for your account.", 403);
       if (method === "GET") {
         const [settings] = await sql`select payment_methods,bank_transfer_details from portal_notification_settings where customer_id=${customer}`;
         const methods = settings?.payment_methods || [{name:"Cash on delivery",details:""}];

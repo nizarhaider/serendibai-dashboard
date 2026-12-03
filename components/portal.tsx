@@ -10,6 +10,7 @@ import {
   Box as BoxIcon,
   CalendarDays,
   Check,
+  CreditCard,
   LayoutDashboard,
   MessageSquareText,
   PhoneOutgoing,
@@ -25,6 +26,7 @@ import { Customers } from "./customers";
 import { CallHistory } from "./call-history";
 import { MessageHistory } from "./message-history";
 import { Resources } from "./resources";
+import { Payments } from "./payments";
 import { Agents } from "./agents";
 import { Appointments } from "./appointments";
 import { Orders } from "./orders";
@@ -186,6 +188,7 @@ export function Modal({
   );
 }
 export const pages = [
+  { href: "payments", label: "Payments", icon: CreditCard, group: "Setup", description: "Choose the payment methods customers may use for orders." },
   { href: "settings", label: "Settings", icon: Settings, group: "Setup", description: "Manage notifications for your workspace." },
   {
     href: "connections",
@@ -436,6 +439,8 @@ export function Portal({
             <Connections agents={data.agents} cacheScope={data.cache_scope} />
           ) : section === "settings" ? (
             <Notifications />
+          ) : section === "payments" ? (
+            <Payments notify={notify} />
           ) : section === "admin" ? (
             <Customers key={JSON.stringify(initialCustomers)} initial={initialCustomers} />
           ) : section === "agents" ? (

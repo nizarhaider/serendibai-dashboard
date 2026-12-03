@@ -64,6 +64,7 @@ alter table portal_products add column if not exists website_in_stock boolean;
 alter table portal_products add column if not exists website_image_url text not null default '';
 create unique index if not exists portal_products_website on portal_products(customer_id,website_id) where website_id is not null;
 create index if not exists portal_products_customer on portal_products(customer_id);
+create index if not exists portal_products_search on portal_products using gin(to_tsvector('simple',name || ' ' || description || ' ' || category || ' ' || sku));
 create table if not exists portal_calls (id text primary key, customer_id uuid not null references customers(id), agent_id uuid references portal_agents(id), customer_phone text, status text not null, transcript text, duration_seconds numeric, tokens integer, usage jsonb, events jsonb, recording_url text, source text not null default 'runtime', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 alter table portal_calls add column if not exists usage jsonb;
 alter table portal_calls add column if not exists events jsonb;
