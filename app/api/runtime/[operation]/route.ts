@@ -109,15 +109,18 @@ async function handler(
       const b = z
         .object({
           call_id: z.string().min(1).max(250),
-          customer_phone: z.string().max(50).default(""),
-          customer_name: z.string().trim().min(1).max(150),
-          items: z.array(z.object({ name: z.string().trim().min(1).max(200), quantity: z.number().int().min(1).max(999), size: z.string().max(80).default("") })).min(1).max(50),
+          customer_phone: z.string().trim().min(1).max(50),
+          customer_name: z.string().trim().max(150).default(""),
+          items: z.array(z.object({ name: z.string().trim().min(1).max(200), quantity: z.number().int().min(1).max(999).default(1), details: z.string().max(500).default("") })).min(1).max(50),
           delivery_address: z.string().max(1000).default(""),
-          payment_method: z.enum(["cash_on_delivery", "bank_transfer"]).or(z.literal("")).default(""),
+          payment_method: z.string().max(150).default(""),
           notes: z.string().max(2000).default(""),
         })
         .parse(body);
-      const rows = await sql`insert into portal_orders(customer_id,agent_id,call_id,customer_phone,customer_name,items,delivery_address,payment_method,notes) values(${agent.customer_id},${agent.id},${b.call_id},${b.customer_phone},${b.customer_name},${JSON.stringify(b.items)}::jsonb,${b.delivery_address},${b.payment_method},${b.notes}) on conflict(customer_id,call_id) do update set customer_phone=excluded.customer_phone,customer_name=excluded.customer_name,items=excluded.items,delivery_address=excluded.delivery_address,payment_method=excluded.payment_method,notes=excluded.notes,updated_at=now() returning id,customer_name,items,payment_method,status`;
+      const phone = parsePhoneNumberFromString(b.customer_phone, "LK");
+      if (!phone?.isValid() || phone.ext)
+        throw new ApiError("A valid customer phone number is required.");
+      const rows = await sql`insert into portal_orders(customer_id,agent_id,call_id,customer_phone,customer_name,items,delivery_address,payment_method,notes) values(${agent.customer_id},${agent.id},${b.call_id},${phone.number},${b.customer_name},${JSON.stringify(b.items)}::jsonb,${b.delivery_address},${b.payment_method},${b.notes}) on conflict(customer_id,call_id) do update set customer_phone=excluded.customer_phone,customer_name=excluded.customer_name,items=excluded.items,delivery_address=excluded.delivery_address,payment_method=excluded.payment_method,notes=excluded.notes,updated_at=now() returning id,customer_name,items,payment_method,status`;
       await sql`insert into portal_events(customer_id,agent_id,action,detail) values(${agent.customer_id},${agent.id},'order.placed',${`${b.customer_name} · ${b.items.length} item${b.items.length === 1 ? "" : "s"}`})`;
       return Response.json({ ok: true, order: rows[0] });
     }

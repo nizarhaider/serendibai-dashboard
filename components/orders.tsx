@@ -13,7 +13,7 @@ const date = (value: string) =>
     timeZone: "Asia/Colombo",
   }).format(new Date(value));
 const items = (order: Order) =>
-  order.items.map((item) => `${item.quantity} × ${item.name}${item.size ? ` (${item.size})` : ""}`).join(", ");
+  order.items.map((item) => `${item.quantity} × ${item.name}${item.details || item.size ? ` (${item.details || item.size})` : ""}`).join(", ");
 
 export function Orders({
   data,

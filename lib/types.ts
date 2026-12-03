@@ -92,7 +92,7 @@ export type Order = {
   call_id: string;
   customer_phone: string;
   customer_name: string;
-  items: { name: string; quantity: number; size?: string }[];
+  items: { name: string; quantity: number; details?: string; size?: string }[];
   delivery_address: string;
   payment_method: string;
   notes: string;
