@@ -78,7 +78,7 @@ export function Orders({
                     <MapPin size={14} /> {order.delivery_address}
                   </p>
                 )}
-                {order.payment_method && <p className="record-detail">Payment: {order.payment_method === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer"}</p>}
+                {order.payment_method && <p className="record-detail">Payment: {order.payment_method.replaceAll("_", " ")}</p>}
                 {order.notes && <p className="record-notes">{order.notes}</p>}
               </div>
             </article>

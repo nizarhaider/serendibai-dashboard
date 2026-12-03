@@ -8,6 +8,8 @@ alter table customers add column if not exists email text;
 alter table customers add column if not exists website_url text not null default '';
 create table if not exists portal_notification_settings (customer_id uuid primary key references customers(id) on delete cascade, order_enabled boolean not null default false, email_enabled boolean not null default false, email text not null default '', whatsapp_enabled boolean not null default false, whatsapp_phone text not null default '');
 alter table portal_notification_settings add column if not exists bank_transfer_details text not null default '';
+alter table portal_notification_settings add column if not exists payment_methods jsonb not null default '[{"name":"Cash on delivery","details":""}]'::jsonb;
+update portal_notification_settings set payment_methods = case when bank_transfer_details <> '' then jsonb_build_array(jsonb_build_object('name','Cash on delivery','details',''),jsonb_build_object('name','Bank transfer','details',bank_transfer_details)) else '[{"name":"Cash on delivery","details":""}]'::jsonb end where payment_methods = '[{"name":"Cash on delivery","details":""}]'::jsonb and bank_transfer_details <> '';
 alter table portal_notification_settings add column if not exists emails text[];
 alter table portal_notification_settings add column if not exists whatsapp_numbers text[];
 update portal_notification_settings set emails=case when email_enabled and email<>'' then array[email] else array[]::text[] end where emails is null;
