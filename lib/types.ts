@@ -18,6 +18,7 @@ export type Agent = {
   company_name: string;
   company_url: string;
   greeting: string;
+  persona: string;
   system_prompt: string;
   text_reply_instructions: string;
   voice: string;

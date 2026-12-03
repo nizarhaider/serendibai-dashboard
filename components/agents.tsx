@@ -22,13 +22,14 @@ import {
 import type { Agent, Customer, PortalData } from "@/lib/types";
 import { standardTools, toolNames } from "@/lib/permissions";
 import { api, Modal, number, Status } from "./portal";
-import { defaultGreeting, defaultPrompt, defaultTextReply } from "@/lib/agent-defaults";
+import { defaultGreeting, defaultPersona, defaultPrompt, defaultTextReply } from "@/lib/agent-defaults";
 
 const defaultAgent = () => ({
   name: "",
   company_name: "",
   company_url: "",
   greeting: defaultGreeting,
+  persona: defaultPersona,
   system_prompt: defaultPrompt,
   text_reply_instructions: defaultTextReply,
   voice: "Aoede",
@@ -62,6 +63,7 @@ export function Agents({
     [error, setError] = useState(""),
     [newOpen, setNewOpen] = useState(false),
     [newGreeting, setNewGreeting] = useState(defaultGreeting),
+    [newPersona, setNewPersona] = useState(defaultPersona),
     [newPrompt, setNewPrompt] = useState(defaultPrompt),
     [newTextReplyInstructions, setNewTextReplyInstructions] = useState(defaultTextReply),
     [confirm, setConfirm] = useState(false);
@@ -202,7 +204,21 @@ export function Agents({
                     />
                   </div>
                   <div className="prompt-label">
-                    <label htmlFor="system-prompt">Call system prompt &amp; instructions</label>
+                    <label htmlFor="shared-persona">Shared persona</label>
+                    <span>{number(edit.persona.length)} characters · used for calls and replies</span>
+                  </div>
+                  <div className="prompt-editor">
+                    <Textarea
+                      id="shared-persona"
+                      rows={4}
+                      value={edit.persona}
+                      required
+                      maxLength={30000}
+                      onChange={(e) => setEdit({ ...edit, persona: e.target.value })}
+                    />
+                  </div>
+                  <div className="prompt-label">
+                    <label htmlFor="system-prompt">Call-specific instructions</label>
                     <span>{number(edit.system_prompt.length)} characters</span>
                   </div>
                   <div className="prompt-editor">
@@ -339,6 +355,7 @@ export function Agents({
                   name: `${companyName.slice(0, 86)} agent${agentIndex ? ` ${agentIndex + 1}` : ""}`,
                   company_name: companyName,
                   greeting: newGreeting.trim(),
+                  persona: newPersona.trim(),
                   system_prompt: newPrompt.trim(),
                   text_reply_instructions: newTextReplyInstructions.trim(),
                 };
@@ -349,6 +366,7 @@ export function Agents({
                 setTab("instructions");
                 setNewOpen(false);
                 setNewGreeting(defaultGreeting);
+                setNewPersona(defaultPersona);
                 setNewPrompt(defaultPrompt);
                 setNewTextReplyInstructions(defaultTextReply);
                 notify("Agent created.");
@@ -371,7 +389,17 @@ export function Agents({
               />
             </label>
             <label>
-              Call system prompt &amp; instructions
+              Shared persona for calls and replies
+              <Textarea
+                rows={4}
+                value={newPersona}
+                onChange={(e) => setNewPersona(e.target.value)}
+                required
+                maxLength={30000}
+              />
+            </label>
+            <label>
+              Call-specific instructions
               <Textarea
                 rows={6}
                 value={newPrompt}
