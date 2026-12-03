@@ -7,6 +7,7 @@ alter table customers add column if not exists portal_tools text[] not null defa
 alter table customers add column if not exists email text;
 alter table customers add column if not exists website_url text not null default '';
 create table if not exists portal_notification_settings (customer_id uuid primary key references customers(id) on delete cascade, order_enabled boolean not null default false, email_enabled boolean not null default false, email text not null default '', whatsapp_enabled boolean not null default false, whatsapp_phone text not null default '');
+alter table portal_notification_settings add column if not exists bank_transfer_details text not null default '';
 alter table portal_notification_settings add column if not exists emails text[];
 alter table portal_notification_settings add column if not exists whatsapp_numbers text[];
 update portal_notification_settings set emails=case when email_enabled and email<>'' then array[email] else array[]::text[] end where emails is null;
@@ -104,6 +105,7 @@ create table if not exists portal_appointment_notifications (id bigserial primar
 create index if not exists portal_appointment_notifications_pending on portal_appointment_notifications(status,next_attempt_at);
 create unique index if not exists portal_appointments_agent_slot on portal_appointments(agent_id,appointment_at) where status='booked';
 create table if not exists portal_orders (id uuid primary key default gen_random_uuid(), customer_id uuid not null references customers(id) on delete cascade, agent_id uuid references portal_agents(id) on delete set null, call_id text not null, customer_phone text not null default '', customer_name text not null, items jsonb not null, delivery_address text not null default '', notes text not null default '', status text not null default 'placed' check(status in ('placed','processing','completed','cancelled')), created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(customer_id,call_id));
+alter table portal_orders add column if not exists payment_method text not null default '';
 create index if not exists portal_orders_customer_date on portal_orders(customer_id,created_at desc);
 create table if not exists portal_notification_events (order_id uuid primary key references portal_orders(id) on delete cascade, created_at timestamptz not null default now());
 create table if not exists portal_notification_deliveries (id bigserial primary key, order_id uuid not null references portal_notification_events(order_id) on delete cascade, channel text not null check(channel in ('email','whatsapp')), destination text not null, status text not null default 'pending', attempts integer not null default 0, next_attempt_at timestamptz not null default now(), lease_until timestamptz, unique(order_id,channel,destination));

@@ -91,8 +91,9 @@ export type Order = {
   call_id: string;
   customer_phone: string;
   customer_name: string;
-  items: { name: string; quantity: number }[];
+  items: { name: string; quantity: number; size?: string }[];
   delivery_address: string;
+  payment_method: string;
   notes: string;
   status: string;
   created_at: string;

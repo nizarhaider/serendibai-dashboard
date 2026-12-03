@@ -302,19 +302,19 @@ async function handler(
     }
     if (route === "notifications") {
       if (method === "GET") {
-        const [settings] = await sql`select order_enabled,appointment_enabled,emails,whatsapp_numbers from portal_notification_settings where customer_id=${customer}`;
+        const [settings] = await sql`select order_enabled,appointment_enabled,emails,whatsapp_numbers,bank_transfer_details from portal_notification_settings where customer_id=${customer}`;
         const [account] = await sql`select coalesce(nullif(c.email,''),(select email from portal_users where customer_id=c.id and not is_admin order by created_at limit 1),'') as email from customers c where c.id=${customer}`;
-        return Response.json({ order_enabled: settings?.order_enabled || false, appointment_enabled: settings?.appointment_enabled || false, emails: settings?.emails || [], whatsapp_numbers: settings?.whatsapp_numbers || [], workspace_email: account?.email || "" });
+        return Response.json({ order_enabled: settings?.order_enabled || false, appointment_enabled: settings?.appointment_enabled || false, emails: settings?.emails || [], whatsapp_numbers: settings?.whatsapp_numbers || [], bank_transfer_details: settings?.bank_transfer_details || "", workspace_email: account?.email || "" });
       }
       if (method === "PUT") {
-        const b = z.object({order_enabled:z.boolean(), appointment_enabled:z.boolean().default(false), emails:z.array(z.email().max(250)).max(20), whatsapp_numbers:z.array(z.string().max(30)).max(20)}).parse(await request.json());
+        const b = z.object({order_enabled:z.boolean(), appointment_enabled:z.boolean().default(false), emails:z.array(z.email().max(250)).max(20), whatsapp_numbers:z.array(z.string().max(30)).max(20), bank_transfer_details:z.string().max(2000).default("")}).parse(await request.json());
         const emails = [...new Set(b.emails.map(value => value.toLowerCase()))];
         const phones = b.whatsapp_numbers.map(value => parsePhoneNumberFromString(value, "LK"));
         if (phones.some(phone => !phone?.isValid())) throw new ApiError("Enter a valid WhatsApp number, including the country code if outside Sri Lanka.");
         const numbers = [...new Set(phones.map(phone => phone!.number))];
         if ((b.order_enabled || b.appointment_enabled) && !emails.length && !numbers.length) throw new ApiError("Add at least one email or WhatsApp number.");
-        await sql`insert into portal_notification_settings(customer_id,order_enabled,appointment_enabled,emails,whatsapp_numbers,email_enabled,email,whatsapp_enabled,whatsapp_phone) values(${customer},${b.order_enabled},${b.appointment_enabled},${emails},${numbers},${!!emails.length},${emails[0] || ""},${!!numbers.length},${numbers[0] || ""}) on conflict(customer_id) do update set order_enabled=excluded.order_enabled,appointment_enabled=excluded.appointment_enabled,emails=excluded.emails,whatsapp_numbers=excluded.whatsapp_numbers,email_enabled=excluded.email_enabled,email=excluded.email,whatsapp_enabled=excluded.whatsapp_enabled,whatsapp_phone=excluded.whatsapp_phone`;
-        return Response.json({ok:true, emails, whatsapp_numbers:numbers});
+        await sql`insert into portal_notification_settings(customer_id,order_enabled,appointment_enabled,emails,whatsapp_numbers,bank_transfer_details,email_enabled,email,whatsapp_enabled,whatsapp_phone) values(${customer},${b.order_enabled},${b.appointment_enabled},${emails},${numbers},${b.bank_transfer_details},${!!emails.length},${emails[0] || ""},${!!numbers.length},${numbers[0] || ""}) on conflict(customer_id) do update set order_enabled=excluded.order_enabled,appointment_enabled=excluded.appointment_enabled,emails=excluded.emails,whatsapp_numbers=excluded.whatsapp_numbers,bank_transfer_details=excluded.bank_transfer_details,email_enabled=excluded.email_enabled,email=excluded.email,whatsapp_enabled=excluded.whatsapp_enabled,whatsapp_phone=excluded.whatsapp_phone`;
+        return Response.json({ok:true, emails, whatsapp_numbers:numbers, bank_transfer_details:b.bank_transfer_details});
       }
     }
 

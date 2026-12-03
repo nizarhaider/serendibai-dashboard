@@ -13,7 +13,7 @@ const date = (value: string) =>
     timeZone: "Asia/Colombo",
   }).format(new Date(value));
 const items = (order: Order) =>
-  order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ");
+  order.items.map((item) => `${item.quantity} × ${item.name}${item.size ? ` (${item.size})` : ""}`).join(", ");
 
 export function Orders({
   data,
@@ -78,6 +78,7 @@ export function Orders({
                     <MapPin size={14} /> {order.delivery_address}
                   </p>
                 )}
+                {order.payment_method && <p className="record-detail">Payment: {order.payment_method === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer"}</p>}
                 {order.notes && <p className="record-notes">{order.notes}</p>}
               </div>
             </article>

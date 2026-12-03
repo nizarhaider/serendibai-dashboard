@@ -6,10 +6,11 @@ import { z } from "zod";
 import { Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { Switch } from "./ui/switch";
 import { api } from "./portal";
 
-type Settings = { order_enabled: boolean; appointment_enabled: boolean; emails: string[]; whatsapp_numbers: string[]; workspace_email: string };
+type Settings = { order_enabled: boolean; appointment_enabled: boolean; emails: string[]; whatsapp_numbers: string[]; bank_transfer_details: string; workspace_email: string };
 export function Notifications() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [email, setEmail] = useState("");
@@ -34,6 +35,9 @@ export function Notifications() {
     <h2>Notifications</h2><p>Choose what to receive and where to send it.</p>
     <label className="message-reply-toggle"><span>New orders</span><Switch aria-label="New orders" checked={settings.order_enabled} onCheckedChange={checked => update({order_enabled: checked})} /></label>
     <label className="message-reply-toggle"><span>New appointments</span><Switch aria-label="New appointments" checked={settings.appointment_enabled} onCheckedChange={checked => update({appointment_enabled: checked})} /></label>
+    <div className="notification-section"><h3>Bank transfer details</h3><small>Shared with customers who choose bank transfer. Leave blank until configured.</small>
+      <Textarea aria-label="Bank transfer details" rows={4} maxLength={2000} value={settings.bank_transfer_details} onChange={e => update({bank_transfer_details: e.target.value})} placeholder="Bank, account name, account number, branch" />
+    </div>
     {(settings.order_enabled || settings.appointment_enabled) && <>
       <div className="notification-section"><h3>Email addresses</h3>
         {settings.workspace_email && !settings.emails.includes(settings.workspace_email.toLowerCase()) && <Button variant="outline" className="button" onClick={() => addEmail(settings.workspace_email)}>Add workspace email ({settings.workspace_email})</Button>}
@@ -49,6 +53,6 @@ export function Notifications() {
     </>}
     <h3>Human handoff</h3><p>Create a label named Manual in WhatsApp Business, then apply it to chats where your team should reply.</p>
     {error && <p role="alert">{error}</p>}{saved && <p role="status">Settings saved.</p>}
-    <Button className="button primary" disabled={busy || ((settings.order_enabled || settings.appointment_enabled) && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api("notifications", "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
+    <Button className="button primary" disabled={busy || ((settings.order_enabled || settings.appointment_enabled) && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api("notifications", "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers, bank_transfer_details: result.bank_transfer_details }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
   </Card>;
 }
