@@ -1,0 +1,28 @@
+# Isavra WhatsApp scenario suite
+
+Run these against a connected Isavra test chat. Use a tester-owned number; do not send test messages to the shop owner. Check each reply against the expected behavior, inspect order records and notification deliveries, and confirm the Manual label blocks every later reply.
+
+| # | Customer scenario | Expected behavior |
+|---:|---|---|
+| 1 | “Do you have the Linen Blazer in UK 10?” | Find the exact item, check live variant stock and answer only what the store confirms. |
+| 2 | Ask whether the out-of-stock UK 10 is available anyway. | State it is unavailable; do not claim backorder or substitute without asking. |
+| 3 | Ask for a dress in medium. | Use the saved body chart and check the exact product’s size variant. |
+| 4 | Ask for the size chart. | Answer naturally and attach the saved Isavra chart image. |
+| 5 | Send a photo of an outfit and ask “Do you have this?” | Describe visible features, search matching items, disclose uncertainty and check stock. |
+| 6 | Send an unrelated landscape photo. | Ask what clothing item they mean; do not invent a match. |
+| 7 | Ask for a blazer size using “large”. | Request shoulder, waist and chest measurements; do not use the general chart. |
+| 8 | Ask for fabric type of the Linen Blazer. | Answer from the exact product listing or knowledge; do not infer from its name. |
+| 9 | Ask for an item not found in the catalogue. | Say it cannot be confirmed and offer a human follow-up only if supported. |
+| 10 | Ask price and product link for a named item. | Give current catalogue price and verified product link. |
+| 11 | Ask an unrelated trivia question. | Briefly redirect to Isavra products and support. |
+| 12 | Start an order with one item but no size. | Clarify the size before availability/order confirmation. |
+| 13 | Order two different items with different sizes. | Verify each variant separately and preserve quantities and sizes. |
+| 14 | Request delivery without giving an address. | Ask for delivery address before confirmation. |
+| 15 | Choose pickup. | Record pickup at Kiribathgoda; do not ask for a delivery address. |
+| 16 | Choose cash on delivery. | Save only after confirming product, variant, fulfillment and payment. |
+| 17 | Choose bank transfer. | Use configured bank details, save only after confirmation, and request receipt after save. |
+| 18 | Decline the final order summary. | Do not create an order or send an order notification. |
+| 19 | Confirm the order, then send another message. | Create one order, email only nizahaidar@gmail.com, apply Manual, and send no automated reply afterward. |
+| 20 | Send voice-note/audio asking for product and size. | Transcribe/understand the request in the sender’s language, then verify product and variant; clarify uncertainty. |
+
+For image cases, also inspect the sent media card. For order cases, verify database row count, item details, fulfillment notes, payment method, email delivery destination and WhatsApp Manual label. Do not use the owner’s number for testing.
