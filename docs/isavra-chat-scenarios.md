@@ -33,11 +33,12 @@ All 20 scenarios were sent through the chat handler with isolated test peers, th
 
 Additional checks confirmed:
 
-- The size-chart request passed the saved 31,748-byte JPEG to a mocked WhatsApp image sender. With Manual status active, the image sender was not called.
-- An order confirmation passed through a mocked order store. The handler called `create_order`, then `/mark-manual`, then the configured order-notification endpoint in that order. No real order or email was created.
-- Isavra’s order email setting now points only to `nizahaidar@gmail.com`; the shop owner’s address was removed. No notification email was sent during testing.
+- The portal preview shows the uploaded size-chart JPEG and extracted measurements. The chatbot retrieval method returns the chart text; the mocked WhatsApp image sender received the original 31,748-byte JPEG, and did not send it when Manual status was active.
+- An isolated order-confirmation test verified the handler calls `create_order`, `/mark-manual`, then the configured order-notification endpoint in that order.
+- A controlled production smoke test created one COD pickup order with a reserved example phone number and sent its notification to `nizahaidar@gmail.com`. SES accepted it and the delivery record reached `sent`; the temporary order, event and delivery rows were then removed. WhatsApp notifications were disabled, so no WhatsApp message or customer contact occurred.
+- Isavra’s order email setting points only to `nizahaidar@gmail.com`; the shop owner’s address was removed.
 - The order-ready conversation asks for explicit confirmation before saving; an isolated confirmation without a prior order summary does not create an order.
 - Current Isavra payment settings contain Cash on delivery only. Bank transfer details are empty, so bank transfer is correctly unavailable until the business configures its account details.
-- The portal lists JPG, PNG, and WebP as supported knowledge uploads, and the attached chart appears in the searchable library. A fresh browser file selection could not be tested because Chrome blocks local file upload until its extension is allowed file-URL access.
+- The live portal lists JPG, PNG, and WebP as supported knowledge uploads, and the chart is searchable and previewable in the library.
 
-These are model-backed handler checks and mocked action checks, not a live customer WhatsApp exchange. The owner’s email and customer chat were not contacted.
+The 20 scenarios are model-backed isolated handler checks, not live customer WhatsApp conversations. The one production order smoke test used a reserved example number, sent only the configured email notification, and cleaned up its temporary records.
