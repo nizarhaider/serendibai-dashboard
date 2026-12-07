@@ -50,7 +50,7 @@ export function Resources({
   const [query, setQuery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [preview, setPreview] = useState<{ name: string; content: string } | null>(
+    [preview, setPreview] = useState<{ name: string; content: string; image?: string | null; image_type?: string | null } | null>(
       null,
     ),
     [remove, setRemove] = useState<{
@@ -234,7 +234,7 @@ export function Resources({
         type="file"
         className="sr-only"
         aria-label={knowledge ? "Upload document" : "Import Excel workbook"}
-        accept={knowledge ? ".pdf,.docx,.txt,.md,.csv" : ".xlsx"}
+        accept={knowledge ? ".pdf,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" : ".xlsx"}
         onChange={(e) => upload(e.target.files?.[0])}
       />
       {error && (
@@ -252,7 +252,7 @@ export function Resources({
           <Button variant="ghost" className="button" disabled={busy} onClick={() => { setWebsite(""); setWebsiteImport(true); }}>Import from website</Button>
           <Button variant="ghost" className="button" onClick={() => picker.current?.click()}><ArrowUpFromLine size={16} /> Upload information</Button>
           <a className="button" href="/knowledge-template.csv" download><ArrowDownToLine size={16} /> Download template</a>
-          <small>PDF, Word, TXT, Markdown or CSV · Up to 5 MB</small>
+          <small>PDF, Word, TXT, Markdown, CSV or JPG, PNG and WebP images · Up to 5 MB</small>
         </section>
         </>
       ) : (
@@ -626,6 +626,7 @@ export function Resources({
             <p className="muted">
               This is the extracted text your agents can search.
             </p>
+            {preview.image && <img alt={preview.name} src={`data:${preview.image_type};base64,${preview.image}`} style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain" }} />}
             <pre className="document-preview">{preview.content}</pre>
           </div>
         </Modal>

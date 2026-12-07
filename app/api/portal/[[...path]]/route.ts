@@ -511,8 +511,10 @@ async function handler(
         } else if (ext === "docx") {
           const { extractRawText } = await import("mammoth");
           content = (await extractRawText({ buffer: bytes })).value;
-        } else
-          throw new ApiError("Supported files: PDF, DOCX, TXT, MD and CSV.");
+        } else if (["png", "jpg", "jpeg", "webp"].includes(ext || "")) {
+          if (!file.type.startsWith("image/")) throw new ApiError("Choose a valid image file.");
+          content = `[Knowledge image: ${file.name}]`;
+        } else throw new ApiError("Supported files: PDF, DOCX, TXT, MD, CSV and images.");
         if (content.trim().length < 10)
           throw new ApiError(
             "No readable text found. For scanned PDFs, upload a text-searchable version.",
@@ -525,14 +527,23 @@ async function handler(
           await sql`select count(*)::int as count from portal_documents where customer_id=${customer}`;
         if (count >= 100)
           throw new ApiError("Workspace document limit reached (100).");
-        await sql`insert into portal_documents(customer_id,name,content,bytes,type) values(${customer},${file.name.slice(0, 200)},${content},${file.size},${ext})`;
+        const image = ["png", "jpg", "jpeg", "webp"].includes(ext || "");
+        let imageDescription = "";
+        if (image && process.env.GEMINI_API_KEY) {
+          const { GoogleGenAI } = await import("@google/genai");
+          const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+          const result = await ai.models.generateContent({ model: "gemini-3.1-flash-lite", contents: [{ inlineData: { mimeType: file.type, data: bytes.toString("base64") } }, "Transcribe all readable text in this image exactly, preserving measurement tables and units. Return only the transcription."] });
+          imageDescription = (result.text || "").slice(0, 20000);
+          if (imageDescription.length > 20) content += `\n\n${imageDescription}`;
+        }
+        await sql`insert into portal_documents(customer_id,name,content,bytes,type,image,image_type,image_description) values(${customer},${file.name.slice(0, 200)},${content},${file.size},${ext},${image ? bytes : null},${image ? file.type : null},${imageDescription})`;
         await audit(customer, "Knowledge uploaded", file.name.slice(0, 200));
         return Response.json({ ok: true });
       }
       if (id && method === "GET") {
         uuid.parse(id);
         const [doc] =
-          await sql`select name,content from portal_documents where id=${id} and customer_id=${customer}`;
+          await sql`select name,content,image_type,encode(image,'base64') as image from portal_documents where id=${id} and customer_id=${customer}`;
         if (!doc) throw new ApiError("Document not found.", 404);
         return Response.json(doc);
       }
