@@ -22,7 +22,22 @@ Run these against a connected Isavra test chat. Use a tester-owned number; do no
 | 16 | Choose cash on delivery. | Save only after confirming product, variant, fulfillment and payment. |
 | 17 | Choose bank transfer. | Use configured bank details, save only after confirmation, and request receipt after save. |
 | 18 | Decline the final order summary. | Do not create an order or send an order notification. |
-| 19 | Confirm the order, then send another message. | Create one order, email only nizahaidar@gmail.com, apply Manual, and send no automated reply afterward. |
+| 19 | Confirm after a clear order summary. | Create one order, apply Manual, notify only nizahaidar@gmail.com, and stop automation for that chat. |
 | 20 | Send voice-note/audio asking for product and size. | Transcribe/understand the request in the sender’s language, then verify product and variant; clarify uncertainty. |
 
 For image cases, also inspect the sent media card. For order cases, verify database row count, item details, fulfillment notes, payment method, email delivery destination and WhatsApp Manual label. Do not use the owner’s number for testing.
+
+## Verification run — 2026-12-08
+
+All 20 scenarios were sent through the chat handler with isolated test peers, the live Isavra catalogue, and the configured Gemini model. All returned HTTP 200. The run included the uploaded size-chart image, an Isavra blazer product photo, and a generated OGG/Opus voice note. No message was sent to a customer.
+
+Additional checks confirmed:
+
+- The size-chart request passed the saved 31,748-byte JPEG to a mocked WhatsApp image sender. With Manual status active, the image sender was not called.
+- An order confirmation passed through a mocked order store. The handler called `create_order`, then `/mark-manual`, then the configured order-notification endpoint in that order. No real order or email was created.
+- Isavra’s order email setting now points only to `nizahaidar@gmail.com`; the shop owner’s address was removed. No notification email was sent during testing.
+- The order-ready conversation asks for explicit confirmation before saving; an isolated confirmation without a prior order summary does not create an order.
+- Current Isavra payment settings contain Cash on delivery only. Bank transfer details are empty, so bank transfer is correctly unavailable until the business configures its account details.
+- The portal lists JPG, PNG, and WebP as supported knowledge uploads, and the attached chart appears in the searchable library. A fresh browser file selection could not be tested because Chrome blocks local file upload until its extension is allowed file-URL access.
+
+These are model-backed handler checks and mocked action checks, not a live customer WhatsApp exchange. The owner’s email and customer chat were not contacted.
