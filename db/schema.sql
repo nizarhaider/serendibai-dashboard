@@ -64,6 +64,8 @@ alter table portal_products add column if not exists image bytea;
 alter table portal_products add column if not exists image_type text;
 alter table portal_products add column if not exists website_id text;
 alter table portal_products add column if not exists website_in_stock boolean;
+alter table portal_products add column if not exists website_variant_stock jsonb;
+alter table portal_products add column if not exists website_stock_checked_at timestamptz;
 alter table portal_products add column if not exists website_image_url text not null default '';
 create unique index if not exists portal_products_website on portal_products(customer_id,website_id) where website_id is not null;
 create index if not exists portal_products_customer on portal_products(customer_id);
