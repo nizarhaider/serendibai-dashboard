@@ -2,7 +2,7 @@
 import Card from "@mui/material/Card";
 import { useState } from "react";
 import { RecordFilters } from "./record-filters";
-import { MapPin, PackageCheck, Phone } from "lucide-react";
+import { PackageCheck } from "lucide-react";
 import type { Order, PortalData } from "@/lib/types";
 import { RecordStatus } from "./portal";
 
@@ -30,7 +30,7 @@ export function Orders({
         (status === "active"
           ? ["placed", "processing"].includes(item.status)
           : !["placed", "processing"].includes(item.status))) &&
-      `${item.customer_name} ${item.customer_phone} ${items(item)}`
+        `${item.customer_name} ${item.customer_phone} ${item.delivery_address} ${item.payment_method} ${items(item)}`
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
@@ -49,48 +49,28 @@ export function Orders({
         ]}
       />
       {records.length ? (
-        <div className="records-list">
-          {records.map((order) => (
-            <article key={order.id} className="record-card">
-              <div className="record-main">
-                <div className="record-title">
-                  <h3>{order.customer_name}</h3>
-                  <RecordStatus
-                    id={order.id}
-                    resource="orders"
-                    value={order.status}
-                    options={["placed", "processing", "completed", "cancelled"]}
-                    refresh={refresh}
-                  />
-                </div>
-                <p className="record-items">{items(order)}</p>
-                <div className="record-meta">
-                  <span>{date(order.created_at)}</span>
-                  {order.agent_name && <span>{order.agent_name}</span>}
-                  {order.customer_phone && (
-                    <span>
-                      <Phone size={13} /> {order.customer_phone}
-                    </span>
-                  )}
-                </div>
-                {order.delivery_address && (
-                  <p className="record-detail">
-                    <MapPin size={14} /> {order.delivery_address}
-                  </p>
-                )}
-                {order.payment_method && <p className="record-detail">Payment: {order.payment_method.replaceAll("_", " ")}</p>}
-                {order.notes && <p className="record-notes">{order.notes}</p>}
-              </div>
-            </article>
-          ))}
+        <div className="orders-table-wrap">
+          <table className="orders-table">
+            <thead><tr><th>Customer</th><th>Contact</th><th>Items</th><th>Delivery address</th><th>Payment</th><th>Order date</th><th>Status</th></tr></thead>
+            <tbody>{records.map((order) => (
+              <tr key={order.id}>
+                <td>{order.customer_name}</td>
+                <td>{order.customer_phone || "—"}</td>
+                <td>{items(order)}</td>
+                <td>{order.delivery_address || "—"}</td>
+                <td>{order.payment_method?.replaceAll("_", " ") || "—"}</td>
+                <td>{date(order.created_at)}</td>
+                <td><RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} /></td>
+              </tr>
+            ))}</tbody>
+          </table>
         </div>
       ) : (
         <div className="records-empty">
           <PackageCheck size={30} />
           <strong>{query ? "No matching orders" : "No orders to show"}</strong>
           <p>
-            Orders confirmed during calls appear here. Use “All orders” to
-            review completed work.
+            Confirmed orders appear here. Use “All orders” to review completed work.
           </p>
         </div>
       )}

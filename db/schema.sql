@@ -67,6 +67,7 @@ alter table portal_products add column if not exists website_in_stock boolean;
 alter table portal_products add column if not exists website_variant_stock jsonb;
 alter table portal_products add column if not exists website_stock_checked_at timestamptz;
 alter table portal_products add column if not exists website_image_url text not null default '';
+alter table portal_products add column if not exists regular_price numeric check(regular_price >= 0);
 create unique index if not exists portal_products_website on portal_products(customer_id,website_id) where website_id is not null;
 create index if not exists portal_products_customer on portal_products(customer_id);
 create index if not exists portal_products_search on portal_products using gin(to_tsvector('simple',name || ' ' || description || ' ' || category || ' ' || sku));
