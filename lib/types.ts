@@ -119,6 +119,7 @@ export type Message = {
   display_phone: string | null;
   category: string;
   thread_status: string;
+  manual: boolean;
   direction: "inbound" | "outbound";
   body: string;
   status: "received" | "sent" | "failed";

@@ -91,6 +91,7 @@ create table if not exists portal_messages (
   source text not null check(source in ('linked_device','cloud_api')),
   provider_message_id text,
   reply_to_message_id text,
+  peer_jid text,
   model text,
   usage jsonb,
   created_at timestamptz not null default now()
@@ -100,11 +101,14 @@ create table if not exists portal_message_threads (
   contact_phone text not null,
   category text not null default 'New inquiry' check(category in ('New inquiry','Sales','Support','Product question','Booking','Other')),
   status text not null default 'Open' check(status in ('Open','Waiting','Resolved')),
+  manual boolean not null default false,
   updated_at timestamptz not null default now(),
   primary key(customer_id,contact_phone)
 );
+alter table portal_message_threads add column if not exists manual boolean not null default false;
 create index if not exists portal_messages_contact_history on portal_messages(customer_id,contact_phone,created_at desc);
 alter table portal_messages add column if not exists display_phone text;
+alter table portal_messages add column if not exists peer_jid text;
 create index if not exists portal_messages_customer_date on portal_messages(customer_id,created_at desc);
 create unique index if not exists portal_messages_linked_provider on portal_messages(connection_id,provider_message_id) where connection_id is not null and provider_message_id is not null;
 create unique index if not exists portal_messages_cloud_provider on portal_messages(customer_id,provider_message_id) where connection_id is null and provider_message_id is not null;
