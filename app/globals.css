@@ -2755,6 +2755,7 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .message-conversation { overflow:hidden; border:1px solid var(--portal-border); border-radius:12px; background:var(--portal-surface); }
 .message-conversation-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 20px; border-bottom:1px solid var(--portal-border); }
 .message-conversation h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:14px; }
+.message-manual-status { display:block; margin-top:5px; color:var(--portal-muted); font-size:11px; }
 .message-manual-badge { display:inline-flex; align-items:center; padding:3px 7px; border:1px solid var(--portal-accent); border-radius:999px; color:var(--portal-accent); font-size:10px; font-weight:650; line-height:1.2; }
 .message-contact strong { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .message-thread-error { margin:10px 18px 0; color:var(--portal-danger); font-size:12px; }

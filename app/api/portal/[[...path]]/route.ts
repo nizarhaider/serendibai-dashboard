@@ -337,6 +337,26 @@ async function handler(
       }
     }
 
+    if (route === "manual-label-status" && method === "GET") {
+      if (user.is_admin || !canAccessSection(user, "messages")) throw new ApiError("You cannot view chat labels.", 403);
+      const contactPhone = z.string().min(1).max(80).parse(new URL(request.url).searchParams.get("contact_phone"));
+      const [chat] = await sql`select m.connection_id,m.peer_jid,m.contact_phone,m.display_phone from portal_messages m join portal_whatsapp_links l on l.id=m.connection_id and l.customer_id=m.customer_id where m.customer_id=${customer} and m.contact_phone=${contactPhone} and l.enabled and l.status='connected' order by m.created_at desc limit 1`;
+      if (!chat) throw new ApiError("This chat has no active linked WhatsApp connection.", 409);
+      if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("WhatsApp label status is unavailable.", 503);
+      const peer = chat.peer_jid || `${chat.contact_phone}@${chat.display_phone === chat.contact_phone ? "s.whatsapp.net" : "lid"}`;
+      let status: { manual?: boolean; ready?: boolean };
+      try {
+        const response = await fetch(`${process.env.LINKED_SERVICE_URL.replace(/\/+$/, "")}/manual-status`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ connection: chat.connection_id, peer }), signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error();
+        status = await response.json();
+      } catch {
+        throw new ApiError("Could not read the live WhatsApp label status. Try again shortly.", 503);
+      }
+      if (!status.ready) throw new ApiError("WhatsApp labels are still syncing. Try again shortly.", 503);
+      const manual = status.manual === true;
+      await sql`insert into portal_message_threads(customer_id,contact_phone,manual) values(${customer},${contactPhone},${manual}) on conflict(customer_id,contact_phone) do update set manual=excluded.manual,updated_at=now()`;
+      return Response.json({ manual });
+    }
     if (route === "message-threads" && method === "PATCH") {
       const b = z.object({ contact_phone: z.string().min(1).max(80), category: z.enum(["New inquiry", "Sales", "Support", "Product question", "Booking", "Other"]).optional(), status: z.enum(["Open", "Waiting", "Resolved"]).optional(), manual: z.boolean().optional() }).refine(value => value.category || value.status || value.manual !== undefined).parse(await request.json());
       if (b.manual !== undefined) {
@@ -347,9 +367,9 @@ async function handler(
         if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("WhatsApp label controls are unavailable.", 503);
         try {
           const response = await fetch(`${process.env.LINKED_SERVICE_URL.replace(/\/+$/, "")}/manual-label`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ connection: chat.connection_id, peer, enabled: b.manual }), signal: AbortSignal.timeout(15000) });
-          if (!response.ok) throw new Error();
+          if (!response.ok) throw new Error((await response.text()).slice(0, 240));
         } catch {
-          throw new ApiError("WhatsApp could not update the Manual label. Please try again.", 503);
+          throw new ApiError("WhatsApp could not update the Manual label. Check the status and try again.", 503);
         }
         await audit(customer, b.manual ? "Manual label added" : "Manual label removed", b.contact_phone);
       }
