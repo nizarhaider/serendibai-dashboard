@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useCallback, useState, useRef } from "react";
-import dynamic from "next/dynamic";
 import { Card, Chip, Dialog, DialogContent, DialogTitle, IconButton, Skeleton } from "@mui/material";
 import { mutate as updateCache, useSWRConfig } from "swr";
 import {
@@ -25,7 +24,7 @@ import {
 import type { PortalData, Customer } from "@/lib/types";
 import { Customers } from "./customers";
 import { CallHistory } from "./call-history";
-const MessageHistory = dynamic(() => import("./message-history").then(module => module.MessageHistory), { ssr: false });
+import { MessageHistory } from "./message-history";
 import { Resources } from "./resources";
 import { Payments } from "./payments";
 import { Agents } from "./agents";
