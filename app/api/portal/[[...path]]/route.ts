@@ -340,7 +340,7 @@ async function handler(
     if (route === "manual-label-status" && method === "GET") {
       if (user.is_admin || !canAccessSection(user, "messages")) throw new ApiError("You cannot view chat labels.", 403);
       const contactPhone = z.string().min(1).max(80).parse(new URL(request.url).searchParams.get("contact_phone"));
-      const [chat] = await sql`select m.connection_id,m.peer_jid,m.contact_phone,m.display_phone from portal_messages m join portal_whatsapp_links l on l.id=m.connection_id and l.customer_id=m.customer_id where m.customer_id=${customer} and m.contact_phone=${contactPhone} and l.enabled and l.status='connected' order by m.created_at desc limit 1`;
+      const [chat] = await sql`select m.connection_id,m.peer_jid,m.contact_phone,m.display_phone from portal_messages m join portal_whatsapp_links l on l.id=m.connection_id and l.customer_id=m.customer_id where m.customer_id=${customer} and (m.contact_phone=${contactPhone} or m.display_phone=${contactPhone} or m.peer_jid=${contactPhone}) and l.enabled and l.status='connected' order by m.created_at desc limit 1`;
       if (!chat) throw new ApiError("This chat has no active linked WhatsApp connection.", 409);
       if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("WhatsApp label status is unavailable.", 503);
       const peer = chat.peer_jid || `${chat.contact_phone}@${chat.display_phone === chat.contact_phone ? "s.whatsapp.net" : "lid"}`;
@@ -354,15 +354,18 @@ async function handler(
       }
       if (!status.ready) throw new ApiError("WhatsApp labels are still syncing. Try again shortly.", 503);
       const manual = status.manual === true;
-      await sql`insert into portal_message_threads(customer_id,contact_phone,manual) values(${customer},${contactPhone},${manual}) on conflict(customer_id,contact_phone) do update set manual=excluded.manual,updated_at=now()`;
+      const threadPhone = chat.contact_phone || chat.peer_jid || contactPhone;
+      await sql`insert into portal_message_threads(customer_id,contact_phone,manual) values(${customer},${threadPhone},${manual}) on conflict(customer_id,contact_phone) do update set manual=excluded.manual,updated_at=now()`;
       return Response.json({ manual });
     }
     if (route === "message-threads" && method === "PATCH") {
       const b = z.object({ contact_phone: z.string().min(1).max(80), category: z.enum(["New inquiry", "Sales", "Support", "Product question", "Booking", "Other"]).optional(), status: z.enum(["Open", "Waiting", "Resolved"]).optional(), manual: z.boolean().optional() }).refine(value => value.category || value.status || value.manual !== undefined).parse(await request.json());
+      let threadPhone = b.contact_phone;
       if (b.manual !== undefined) {
         if (user.is_admin || user.read_only || !canAccessSection(user, "messages")) throw new ApiError("You cannot change chat labels.", 403);
-        const [chat] = await sql`select m.connection_id,m.peer_jid,m.contact_phone,m.display_phone from portal_messages m join portal_whatsapp_links l on l.id=m.connection_id and l.customer_id=m.customer_id where m.customer_id=${customer} and m.contact_phone=${b.contact_phone} and l.enabled and l.status='connected' order by m.created_at desc limit 1`;
+        const [chat] = await sql`select m.connection_id,m.peer_jid,m.contact_phone,m.display_phone from portal_messages m join portal_whatsapp_links l on l.id=m.connection_id and l.customer_id=m.customer_id where m.customer_id=${customer} and (m.contact_phone=${b.contact_phone} or m.display_phone=${b.contact_phone} or m.peer_jid=${b.contact_phone}) and l.enabled and l.status='connected' order by m.created_at desc limit 1`;
         if (!chat) throw new ApiError("This chat has no active linked WhatsApp connection.", 409);
+        threadPhone = chat.contact_phone || chat.peer_jid || b.contact_phone;
         const peer = chat.peer_jid || `${chat.contact_phone}@${chat.display_phone === chat.contact_phone ? "s.whatsapp.net" : "lid"}`;
         if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("WhatsApp label controls are unavailable.", 503);
         try {
@@ -373,7 +376,7 @@ async function handler(
         }
         await audit(customer, b.manual ? "Manual label added" : "Manual label removed", b.contact_phone);
       }
-      await sql`insert into portal_message_threads(customer_id,contact_phone,category,status,manual) values(${customer},${b.contact_phone},${b.category || "New inquiry"},${b.status || "Open"},${b.manual ?? false}) on conflict(customer_id,contact_phone) do update set category=coalesce(${b.category || null},portal_message_threads.category),status=coalesce(${b.status || null},portal_message_threads.status),manual=coalesce(${b.manual ?? null},portal_message_threads.manual),updated_at=now()`;
+      await sql`insert into portal_message_threads(customer_id,contact_phone,category,status,manual) values(${customer},${threadPhone},${b.category || "New inquiry"},${b.status || "Open"},${b.manual ?? false}) on conflict(customer_id,contact_phone) do update set category=coalesce(${b.category || null},portal_message_threads.category),status=coalesce(${b.status || null},portal_message_threads.status),manual=coalesce(${b.manual ?? null},portal_message_threads.manual),updated_at=now()`;
       return Response.json({ ok: true });
     }
     if (route === "agents" && !user.is_admin) throw new ApiError("Administrator access required.", 403);

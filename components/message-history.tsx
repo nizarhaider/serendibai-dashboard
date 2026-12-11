@@ -14,9 +14,11 @@ export function MessageHistory({ data }: { data: PortalData }) {
   const conversations = useMemo(() => {
     const groups = new Map<string, PortalData["messages"]>();
     for (const message of data.messages || []) {
-      const rows = groups.get(message.contact_phone) || [];
+      const phone = message.contact_phone || message.display_phone || "";
+      if (!phone) continue;
+      const rows = groups.get(phone) || [];
       rows.push(message);
-      groups.set(message.contact_phone, rows);
+      groups.set(phone, rows);
     }
     return [...groups.entries()].map(([phone, messages]) => ({
       phone,
