@@ -25,8 +25,8 @@ export function WorkspacePage({ section, workspace }: { section: string; workspa
   const { data, error, mutate } = useSWR<PortalData>(key, path => section === "messages" ? api(path, "GET", undefined, account.cache_scope) : apiWithCache<PortalData>(path, account.cache_scope), { ...options, ...(section === "messages" ? { dedupingInterval: 5000, refreshInterval: 10000 } : {}), fallbackData: browserReady && key ? cachedApi<PortalData>(key, account.cache_scope) : undefined });
   if (!allowed) redirect("/dashboard");
   if (!validTarget && customers) return <div role="alert" className="workspace-message">Workspace not found.</div>;
-  const initialData = data || (browserReady && key ? cachedApi<PortalData>(key, account.cache_scope) : undefined);
-  const initialCustomers = customers || (browserReady ? cachedApi<Customer[]>("customers", account.cache_scope) : undefined);
+  const initialData = browserReady ? data || (key ? cachedApi<PortalData>(key, account.cache_scope) : undefined) : undefined;
+  const initialCustomers = browserReady ? customers || cachedApi<Customer[]>("customers", account.cache_scope) : undefined;
   const missingData = (needsData && !initialData) || (account.is_admin && !initialCustomers);
   if (missingData && (customersError || error)) return <div role="alert" className="workspace-message"><p>{(customersError || error).message}</p><button className="button" onClick={() => { void refreshCustomers(); void mutate(); }}>Try again</button></div>;
   if (missingData) return browserReady ? <WorkspaceSkeleton section={section} /> : null;
