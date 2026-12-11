@@ -69,7 +69,9 @@ alter table portal_products add column if not exists website_stock_checked_at ti
 alter table portal_products add column if not exists website_image_url text not null default '';
 alter table portal_products add column if not exists website_images jsonb not null default '[]'::jsonb;
 alter table portal_products add column if not exists regular_price numeric check(regular_price >= 0);
-create table if not exists portal_product_images (product_id uuid not null references portal_products(id) on delete cascade, url text not null, image bytea not null, image_hash text not null, primary key (product_id,url));
+create table if not exists portal_product_images (product_id uuid not null references portal_products(id) on delete cascade, url text not null, image bytea not null, embedding jsonb, primary key (product_id,url));
+alter table portal_product_images add column if not exists embedding jsonb;
+alter table portal_product_images drop column if exists image_hash;
 create unique index if not exists portal_products_website on portal_products(customer_id,website_id) where website_id is not null;
 create index if not exists portal_products_customer on portal_products(customer_id);
 create index if not exists portal_products_search on portal_products using gin(to_tsvector('simple',name || ' ' || description || ' ' || category || ' ' || sku));
