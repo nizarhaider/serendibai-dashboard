@@ -28,7 +28,7 @@ export function MessageHistory({ data }: { data: PortalData }) {
       `${phone} ${label} ${manual ? "manual" : ""} ${messages.map(item => item.body).join(" ")}`.toLowerCase().includes(query.toLowerCase()),
     ).sort((a, b) => b.latest.created_at.localeCompare(a.latest.created_at));
   }, [data.messages, manualOverrides, query]);
-  const active = conversations.find(item => item.phone === selected);
+  const active = conversations.find(item => item.phone === selected) ?? conversations[0];
   const manual = active ? manualOverrides[active.phone] ?? active.manual : false;
 
   async function refreshManualStatus(phone: string) {
