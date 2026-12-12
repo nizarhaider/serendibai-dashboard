@@ -102,5 +102,6 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
       'agents',coalesce((select jsonb_agg(jsonb_build_object('id',agent_id,'name',agent_name,'calls',calls,'missed_calls',missed_calls,'conversations',conversations,'orders',orders,'deflection_rate',deflection_rate) order by agent_name) from agent_metrics),'[]'::jsonb)
     ) as report from counts
   `;
-  return report || {};
+  if (!report) throw new Error("Analytics query returned no report.");
+  return report;
 }
