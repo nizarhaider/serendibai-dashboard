@@ -15,15 +15,17 @@ export async function POST(request: Request) {
   await sql`with event as (insert into portal_notification_events(order_id) select id from portal_orders where id=${id} on conflict do nothing returning order_id), recipients as (select event.order_id,'email' as channel,unnest(s.emails) as destination from event join portal_orders o on o.id=event.order_id join portal_notification_settings s on s.customer_id=o.customer_id where s.order_enabled union all select event.order_id,'whatsapp',unnest(s.whatsapp_numbers) from event join portal_orders o on o.id=event.order_id join portal_notification_settings s on s.customer_id=o.customer_id where s.order_enabled) insert into portal_notification_deliveries(order_id,channel,destination) select order_id,channel,destination from recipients on conflict do nothing`;
   const jobs = await sql`with chosen as (select id from portal_notification_deliveries where order_id=${id} and ((status='pending' and next_attempt_at<=now()) or (status='processing' and lease_until<now())) for update skip locked) update portal_notification_deliveries d set status='processing',attempts=d.attempts+1,lease_until=now()+interval '2 minutes' from chosen where d.id=chosen.id returning d.id,d.channel,d.destination,d.attempts`;
   if (!jobs.length) return Response.json({ ok: true });
-  const [order] = await sql`select o.customer_id,o.agent_id,o.customer_name,s.order_enabled,s.emails,s.whatsapp_numbers from portal_orders o left join portal_notification_settings s on s.customer_id=o.customer_id where o.id=${id}`;
-  const message = `A new order has been placed by ${order.customer_name}. Review it at https://portal.serendibai.lk/orders`;
+  const [order] = await sql`select o.customer_id,o.agent_id,o.customer_name,o.customer_phone,o.items,o.delivery_address,o.payment_method,o.notes,o.status,s.order_enabled,s.emails,s.whatsapp_numbers from portal_orders o left join portal_notification_settings s on s.customer_id=o.customer_id where o.id=${id}`;
+  const items = Array.isArray(order.items) ? order.items : [];
+  const itemLines = items.map((item: { name?: string; quantity?: number; details?: string }) => `- ${item.quantity || 1} x ${item.name || "Item"}${item.details ? ` (${item.details})` : ""}`).join("\n");
+  const message = `New order received\nCustomer: ${order.customer_name}\nPhone: ${order.customer_phone}\nItems:\n${itemLines}\nDelivery or pickup: ${order.delivery_address || "Not provided"}\nPayment: ${order.payment_method || "Not provided"}${order.notes ? `\nNotes: ${order.notes}` : ""}\nStatus: ${order.status}\nReview: https://portal.serendibai.lk/orders`;
   const results = await Promise.allSettled(jobs.map(async job => {
     const enabled = order.order_enabled && (job.channel === "email" ? order.emails?.includes(job.destination) : order.whatsapp_numbers?.includes(job.destination));
     if (!enabled) { await sql`update portal_notification_deliveries set status='cancelled',lease_until=null where id=${job.id}`; return; }
     try {
       if (job.channel === "email") {
         const client = new SESv2Client({ region: "ap-south-1", credentials: { accessKeyId: process.env.SES_ACCESS_KEY_ID || "", secretAccessKey: process.env.SES_SECRET_ACCESS_KEY || "" } });
-        await client.send(new SendEmailCommand({ FromEmailAddress: "SerendibAI <onboarding@notify.serendibai.lk>", Destination: { ToAddresses: [job.destination] }, Content: { Simple: { Subject: { Data: "New order received" }, Body: { Text: { Data: message } } } } }));
+        await client.send(new SendEmailCommand({ FromEmailAddress: "SerendibAI <onboarding@notify.serendibai.lk>", Destination: { ToAddresses: [job.destination] }, Content: { Simple: { Subject: { Data: `New order from ${order.customer_name}` }, Body: { Text: { Data: message } } } } }));
       } else {
         const [link] = await sql`select id from portal_whatsapp_links where customer_id=${order.customer_id} and agent_id=${order.agent_id} and enabled and status='connected' order by updated_at desc limit 1`;
         if (!link) throw new Error("No connected WhatsApp number");
