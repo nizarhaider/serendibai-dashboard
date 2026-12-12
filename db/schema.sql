@@ -127,6 +127,10 @@ alter table portal_orders add column if not exists payment_method text not null 
 alter table portal_orders add column if not exists is_test boolean not null default false;
 create table if not exists portal_metric_excluded_contacts (phone text primary key, created_at timestamptz not null default now());
 insert into portal_metric_excluded_contacts(phone) values ('94742530708'),('0742530708'),('94777333567'),('0777333567') on conflict do nothing;
+create or replace function portal_metric_phone(value text) returns text language sql immutable parallel safe as $$
+  select case when digits ~ '^0[0-9]{9}$' then '94'||substr(digits,2) when digits like '0094%' then substr(digits,3) else digits end
+  from (select regexp_replace(coalesce(value,''),'[^0-9]','','g') as digits) normalized
+$$;
 create index if not exists portal_orders_customer_date on portal_orders(customer_id,created_at desc);
 create table if not exists portal_notification_events (order_id uuid primary key references portal_orders(id) on delete cascade, created_at timestamptz not null default now());
 create table if not exists portal_notification_deliveries (id bigserial primary key, order_id uuid not null references portal_notification_events(order_id) on delete cascade, channel text not null check(channel in ('email','whatsapp')), destination text not null, status text not null default 'pending', attempts integer not null default 0, next_attempt_at timestamptz not null default now(), lease_until timestamptz, unique(order_id,channel,destination));
