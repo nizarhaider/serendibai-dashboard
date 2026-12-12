@@ -296,11 +296,13 @@ export function Portal({
   section,
   initialCustomers = [],
   workspace = "",
+  supportAdmin = false,
 }: {
   initial: PortalData;
   section: string;
   initialCustomers?: Customer[];
   workspace?: string;
+  supportAdmin?: boolean;
 }) {
   const { mutate } = useSWRConfig();
   const [filteredData, setFilteredData] = useState<PortalData | null>(null);
@@ -384,8 +386,8 @@ export function Portal({
               </Button>
             </div>
           )}
-          {section === "analytics" && data.is_admin ? (
-            <AdminAnalytics customers={initialCustomers} />
+          {section === "analytics" && (data.is_admin || supportAdmin) ? (
+            <AdminAnalytics customers={initialCustomers} initialWorkspace={supportAdmin ? initialCustomers[0]?.id : ""} />
           ) : section === "dashboard" && data.is_admin && !workspace ? (
             <AdminOverview customers={initialCustomers} />
           ) : section === "dashboard" ? (

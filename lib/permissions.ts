@@ -5,12 +5,13 @@ export const toolLabels: Record<string, string> = {
   create_order: "Orders",
   create_ticket: "Support tickets",
 };
-export type Access = { is_admin: boolean; read_only: boolean; allowed_tools: string[] };
+export type Access = { is_admin: boolean; support_admin?: boolean; read_only: boolean; allowed_tools: string[] };
 export const resourceTools: Record<string, string> = {
   appointments: "book_appointment", orders: "create_order", tickets: "create_ticket",
 };
 export function canAccessSection(user: Access, section: string) {
   if (user.is_admin) return ["dashboard", "admin", "agents", "analytics"].includes(section);
+  if (user.support_admin && section === "analytics") return true;
   if (section === "dashboard") return true;
   if (section === "inbound_calls") return true;
   if (section === "messages") return true;

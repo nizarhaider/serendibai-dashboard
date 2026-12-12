@@ -10,7 +10,7 @@ import { canAccessSection } from "@/lib/permissions";
 import type { PortalData } from "@/lib/types";
 import { api, apiWithCache, cacheIsFresh, pages, saveCachedApi } from "./portal";
 
-type Account = Pick<PortalData, "business_name" | "display_name" | "email" | "cache_scope" | "support_admin" | "is_admin" | "read_only" | "allowed_tools">;
+type Account = Pick<PortalData, "business_name" | "display_name" | "email" | "cache_scope" | "support_admin" | "is_admin" | "read_only" | "allowed_tools"> & { customer_id: string };
 
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext)!;

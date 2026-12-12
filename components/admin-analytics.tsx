@@ -50,8 +50,8 @@ function ActivityChart({ rows }: { rows: Trend[] }) {
   </figure>;
 }
 
-export function AdminAnalytics({ customers }: { customers: Customer[] }) {
-  const [workspace, setWorkspace] = useState("");
+export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers: Customer[]; initialWorkspace?: string }) {
+  const [workspace, setWorkspace] = useState(initialWorkspace);
   const [days, setDays] = useState(30);
   const params = new URLSearchParams({ days: String(days) });
   if (workspace) params.set("workspace", workspace);

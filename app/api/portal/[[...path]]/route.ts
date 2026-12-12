@@ -98,7 +98,7 @@ async function handler(
       sql = db();
     if (method !== "GET") await rateLimit(`write:${user.id}`, 120, 60);
     if (route === "support-workspace" && method === "POST") {
-      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
+      if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
       const { customer_id } = z.object({ customer_id: uuid.nullable() }).parse(await request.json());
       if (customer_id) {
         const [target] = await sql`select id from customers c where c.id=${customer_id} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
@@ -111,7 +111,7 @@ async function handler(
       return Response.json({ ok: true });
     }
     if (route === "customers") {
-      if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
+      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
       if (method === "GET") return Response.json(await getCustomers(), { headers: { "Cache-Control": "private, no-store" } });
       if (id && path[2] === "users" && method === "POST") {
         uuid.parse(id);
@@ -214,10 +214,11 @@ async function handler(
       throw new ApiError("Not found.", 404);
     }
     if (route === "analytics" && method === "GET") {
-      if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
+      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
       const url = new URL(request.url);
       const days = z.coerce.number().int().min(7).max(90).parse(url.searchParams.get("days") || 30);
       const workspace = url.searchParams.get("workspace") ? uuid.parse(url.searchParams.get("workspace")) : undefined;
+      if (user.support_admin && workspace !== user.customer_id) throw new ApiError("Customer workspace not found.", 404);
       if (workspace) {
         const [target] = await sql`select id from customers c where c.id=${workspace} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
         if (!target) throw new ApiError("Customer workspace not found.", 404);
