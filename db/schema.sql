@@ -126,7 +126,7 @@ create table if not exists portal_orders (id uuid primary key default gen_random
 alter table portal_orders add column if not exists payment_method text not null default '';
 alter table portal_orders add column if not exists is_test boolean not null default false;
 create table if not exists portal_metric_excluded_contacts (phone text primary key, created_at timestamptz not null default now());
-insert into portal_metric_excluded_contacts(phone) values ('94742530708'),('0742530708'),('94777333567'),('0777333567') on conflict do nothing;
+insert into portal_metric_excluded_contacts(phone) values ('94742530708'),('0742530708'),('94777333567'),('0777333567'),('94710764689') on conflict do nothing;
 create or replace function portal_metric_phone(value text) returns text language sql immutable parallel safe as $$
   select case when digits ~ '^0[0-9]{9}$' then '94'||substr(digits,2) when digits like '0094%' then substr(digits,3) else digits end
   from (select regexp_replace(coalesce(value,''),'[^0-9]','','g') as digits) normalized
