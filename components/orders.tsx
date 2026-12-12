@@ -2,9 +2,10 @@
 import Card from "@mui/material/Card";
 import { useState } from "react";
 import { RecordFilters } from "./record-filters";
+import { Switch } from "./ui/switch";
 import { PackageCheck } from "lucide-react";
 import type { Order, PortalData } from "@/lib/types";
-import { RecordStatus } from "./portal";
+import { api, RecordStatus } from "./portal";
 
 const date = (value: string) =>
   new Intl.DateTimeFormat("en-LK", {
@@ -14,6 +15,23 @@ const date = (value: string) =>
   }).format(new Date(value));
 const items = (order: Order) =>
   order.items.map((item) => `${item.quantity} × ${item.name}${item.details || item.size ? ` (${item.details || item.size})` : ""}`).join(", ");
+
+function TestOrderTag({ order, refresh }: { order: Order; refresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <div className="test-order-tag"><span>{order.is_test ? "Test order" : "Mark as test"}</span><Switch size="sm" aria-label={`Mark ${order.customer_name}'s order as test`} checked={order.is_test} disabled={busy} onCheckedChange={async checked => {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`orders/${order.id}`, "PATCH", { is_test: checked });
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }} />{error && <small role="alert">{error}</small>}</div>;
+}
 
 export function Orders({
   data,
@@ -51,7 +69,7 @@ export function Orders({
       {records.length ? (
         <div className="orders-table-wrap">
           <table className="orders-table">
-            <thead><tr><th>Customer</th><th>Contact</th><th>Items</th><th>Delivery address</th><th>Payment</th><th>Order date</th><th>Status</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Contact</th><th>Items</th><th>Delivery address</th><th>Payment</th><th>Order date</th><th>Status</th><th>Test order</th></tr></thead>
             <tbody>{records.map((order) => (
               <tr key={order.id}>
                 <td>{order.customer_name}</td>
@@ -61,6 +79,7 @@ export function Orders({
                 <td>{order.payment_method?.replaceAll("_", " ") || "—"}</td>
                 <td>{date(order.created_at)}</td>
                 <td><RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} /></td>
+                <td data-label="Test order"><TestOrderTag order={order} refresh={refresh} /></td>
               </tr>
             ))}</tbody>
           </table>

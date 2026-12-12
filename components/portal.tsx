@@ -374,7 +374,7 @@ export function Portal({
           ) : section === "dashboard" ? (
             <>
               <div className="call-stats-grid overview-stats-grid">
-                {[{ label: "Calls placed", count: data.totals.calls }, { label: "Conversations started", count: data.totals.conversations }, { label: "Confirmed orders", count: data.totals.confirmed_orders }].map(({ label, count }) => <Card className="panel call-stat" key={label}><span>{label}</span><strong>{number(count)}</strong></Card>)}
+                {[{ label: "Calls placed", count: number(data.totals.calls) }, { label: "Conversations started", count: number(data.totals.conversations) }, { label: "Confirmed orders", count: number(data.totals.confirmed_orders) }, { label: "Deflection rate", count: `${number(data.totals.deflection_rate)}%`, detail: "Orders ÷ calls and conversations" }].map(({ label, count, detail }) => <Card className="panel call-stat" key={label}><span>{label}</span><strong>{count}</strong>{detail && <small>{detail}</small>}</Card>)}
               </div>
               <Card component="section" className="panel conversations-panel">
                 <div className="panel-heading">

@@ -97,6 +97,7 @@ export type Order = {
   payment_method: string;
   notes: string;
   status: string;
+  is_test: boolean;
   created_at: string;
 };
 export type Ticket = {
@@ -155,6 +156,7 @@ export type PortalData = {
     outbound_minutes: number | null;
     conversations: number;
     confirmed_orders: number;
+    deflection_rate: number;
   };
   attention: { tickets: number; orders: number; appointments: number };
 };

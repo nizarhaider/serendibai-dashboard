@@ -382,14 +382,19 @@ async function handler(
     if (route === "agents" && !user.is_admin) throw new ApiError("Administrator access required.", 403);
     if (id && method === "PATCH" && ["orders", "tickets", "appointments"].includes(route || "")) {
       uuid.parse(id);
+      const body = z.object({ status: z.string().optional(), is_test: z.boolean().optional() }).refine(value => value.status !== undefined || value.is_test !== undefined).parse(await request.json());
+      if (route === "orders" && body.is_test !== undefined) {
+        const rows = await sql`update portal_orders set is_test=${body.is_test},updated_at=now() where id=${id} and customer_id=${customer} returning customer_name as name`;
+        if (!rows.length) throw new ApiError("Record not found.", 404);
+        await audit(customer, body.is_test ? "Order marked as test" : "Test order tag removed", rows[0].name);
+        return Response.json({ ok: true });
+      }
       const statuses = {
         orders: z.enum(["placed", "processing", "completed", "cancelled"]),
         tickets: z.enum(["open", "in_progress", "resolved", "closed"]),
         appointments: z.enum(["booked", "completed", "cancelled"]),
       } as const;
-      const status = statuses[route as keyof typeof statuses].parse(
-        z.object({ status: z.string() }).parse(await request.json()).status,
-      );
+      const status = statuses[route as keyof typeof statuses].parse(body.status);
       const rows = route === "orders"
         ? await sql`update portal_orders set status=${status},updated_at=now() where id=${id} and customer_id=${customer} returning customer_name as name`
         : route === "tickets"

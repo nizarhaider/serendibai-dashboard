@@ -29,7 +29,7 @@ export async function getData(
       dashboard ? sql`select c.id,c.agent_id,a.name as agent_name,c.customer_phone,c.status,c.transcript,c.duration_seconds,c.tokens,c.created_at,c.source from portal_calls c left join portal_agents a on a.id=c.agent_id where c.customer_id=${customer} and (${agent || null}::uuid is null or c.agent_id=${agent || null}::uuid) and c.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' order by c.created_at desc limit 100` : [],
       section === "messages" ? sql`select m.id,m.agent_id,a.name as agent_name,coalesce(nullif(m.contact_phone,''),nullif(m.display_phone,''),m.peer_jid) as contact_phone,m.display_phone,coalesce(t.category,'New inquiry') as category,coalesce(t.status,'Open') as thread_status,coalesce(t.manual,false) as manual,m.direction,m.body,m.status,m.model,m.usage,m.created_at from portal_messages m left join portal_agents a on a.id=m.agent_id left join portal_message_threads t on t.customer_id=m.customer_id and t.contact_phone=m.contact_phone where m.customer_id=${customer} order by m.created_at desc limit 2000` : [],
       allowed("appointments", "book_appointment") ? sql`select p.id,p.agent_id,a.name as agent_name,p.call_id,p.customer_phone,p.customer_name,p.service,p.appointment_at,p.duration_minutes,p.notes,p.status,p.created_at from portal_appointments p left join portal_agents a on a.id=p.agent_id where p.customer_id=${customer} order by p.appointment_at limit 2000` : [],
-      allowed("orders", "create_order") ? sql`select o.id,o.agent_id,a.name as agent_name,o.call_id,o.customer_phone,o.customer_name,o.items,o.delivery_address,o.payment_method,o.notes,o.status,o.created_at from portal_orders o left join portal_agents a on a.id=o.agent_id where o.customer_id=${customer} order by o.created_at desc limit 2000` : [],
+      allowed("orders", "create_order") ? sql`select o.id,o.agent_id,a.name as agent_name,o.call_id,o.customer_phone,o.customer_name,o.items,o.delivery_address,o.payment_method,o.notes,o.status,o.is_test,o.created_at from portal_orders o left join portal_agents a on a.id=o.agent_id where o.customer_id=${customer} order by o.created_at desc limit 2000` : [],
       allowed("tickets", "create_ticket") ? sql`select t.id,t.agent_id,a.name as agent_name,t.call_id,t.customer_phone,t.customer_name,t.subject,t.description,t.priority,t.status,t.created_at from portal_tickets t left join portal_agents a on a.id=t.agent_id where t.customer_id=${customer} order by t.created_at desc limit 2000` : [],
       dashboard ? sql`select
         count(c.id)::int as calls,
@@ -38,14 +38,16 @@ export async function getData(
         round(sum(c.duration_seconds)/60,1)::float as minutes,
         round(sum(c.duration_seconds) filter(where q.id is null)/60,1)::float as inbound_minutes,
         round(sum(c.duration_seconds) filter(where q.id is not null)/60,1)::float as outbound_minutes,
-        (select count(distinct coalesce(nullif(m.contact_phone,''),m.peer_jid))::int from portal_messages m where m.customer_id=${customer} and m.direction='inbound' and m.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or m.agent_id=${agent || null}::uuid)) as conversations,
-        (select count(*)::int from portal_orders o where o.customer_id=${customer} and o.status<>'cancelled' and o.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or o.agent_id=${agent || null}::uuid) and ${account.allowed_tools.includes("create_order")}) as confirmed_orders
-        from portal_calls c left join portal_case_requests q on q.runtime_agent_id=c.agent_id and c.id=q.runtime_agent_id::text||':'||q.call_id and q.direction='outbound' where c.customer_id=${customer} and (${agent || null}::uuid is null or c.agent_id=${agent || null}::uuid) and c.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo'` : [],
+        (select count(distinct regexp_replace(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid), '[^0-9]', '', 'g'))::int from portal_messages m where m.customer_id=${customer} and m.direction='inbound' and m.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or m.agent_id=${agent || null}::uuid) and not exists(select 1 from portal_metric_excluded_contacts x where x.phone=regexp_replace(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid), '[^0-9]', '', 'g'))) as conversations,
+        (select count(*)::int from portal_orders o where o.customer_id=${customer} and o.status<>'cancelled' and not o.is_test and o.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or o.agent_id=${agent || null}::uuid) and ${account.allowed_tools.includes("create_order")} and not exists(select 1 from portal_metric_excluded_contacts x where x.phone=regexp_replace(coalesce(o.customer_phone,''), '[^0-9]', '', 'g'))) as confirmed_orders
+        from portal_calls c left join portal_case_requests q on q.runtime_agent_id=c.agent_id and c.id=q.runtime_agent_id::text||':'||q.call_id and q.direction='outbound' where c.customer_id=${customer} and (${agent || null}::uuid is null or c.agent_id=${agent || null}::uuid) and c.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and not exists(select 1 from portal_metric_excluded_contacts x where x.phone=regexp_replace(coalesce(c.customer_phone,''), '[^0-9]', '', 'g'))` : [],
       editable && dashboard ? sql`select
         (select count(*)::int from portal_tickets where customer_id=${customer} and status in ('open','in_progress') and ${account.allowed_tools.includes("create_ticket")}) as tickets,
         (select count(*)::int from portal_orders where customer_id=${customer} and status in ('placed','processing') and ${account.allowed_tools.includes("create_order")}) as orders,
         (select count(*)::int from portal_appointments where customer_id=${customer} and status='booked' and appointment_at>=now() and ${account.allowed_tools.includes("book_appointment")}) as appointments` : [],
     ]);
+  const metricTotals = totals[0] || { calls: 0, answered: 0, failed: 0, minutes: null, inbound_minutes: null, outbound_minutes: null, conversations: 0, confirmed_orders: 0 };
+  const interactions = metricTotals.calls + metricTotals.conversations;
   return JSON.parse(
     JSON.stringify({
       generatedAt: Date.now(),
@@ -60,7 +62,7 @@ export async function getData(
       appointments,
       orders,
       tickets,
-      totals: totals[0] || { calls: 0, answered: 0, failed: 0, minutes: null, inbound_minutes: null, outbound_minutes: null, conversations: 0, confirmed_orders: 0 },
+      totals: { ...metricTotals, deflection_rate: interactions ? metricTotals.confirmed_orders * 100 / interactions : 0 },
       attention: attention[0] || { tickets: 0, orders: 0, appointments: 0 },
     }),
   );
