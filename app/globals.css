@@ -2745,6 +2745,7 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .outbound-setup .outbound-card-heading { margin-bottom: 2px; }
 
 .call-stats-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:24px; }
+.overview-stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .call-stat.MuiPaper-root { display:grid; gap:10px; padding:20px 22px; background:var(--portal-surface); color:var(--portal-text); border:1px solid var(--portal-border); border-radius:12px; }
 .call-stat span { color:var(--portal-muted); font-size:13px; }
 .call-stat strong { font-size:28px; line-height:1.1; }
@@ -2771,7 +2772,7 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .message-bubble p { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.55; }
 .message-bubble small { display:block; margin-top:8px; color:var(--portal-muted); font-size:10px; }
 @media(max-width:650px){.message-search{align-items:stretch;flex-direction:column}.message-conversation-header{align-items:flex-start;flex-direction:column}.message-bubble{max-width:94%}.message-meta{flex-wrap:wrap}.message-meta time{margin-left:0;width:100%}}
-@media(max-width:650px){.call-stats-grid{gap:8px}.call-stat.MuiPaper-root{padding:14px 12px}.call-stat strong{font-size:22px}}
+@media(max-width:650px){.call-stats-grid{gap:8px}.overview-stats-grid{grid-template-columns:1fr}.call-stat.MuiPaper-root{padding:14px 12px}.call-stat strong{font-size:22px}}
 .berry-main .count { background: var(--portal-raised); color: var(--portal-muted); }
 .workspace-skeleton { display:grid; gap:18px; padding-top:2px; }
 .skeleton-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }

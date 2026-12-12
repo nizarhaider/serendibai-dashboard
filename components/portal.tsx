@@ -373,8 +373,8 @@ export function Portal({
             <AdminOverview customers={initialCustomers} />
           ) : section === "dashboard" ? (
             <>
-              <div className="call-stats-grid">
-                {[{ label: "Calls placed", count: data.totals.calls }, { label: "Completed", count: data.totals.answered }, { label: "Failed", count: data.totals.failed }, { label: "Minutes on calls", count: number(data.totals.minutes ?? 0) }].map(({ label, count }) => <Card className="panel call-stat" key={label}><span>{label}</span><strong>{count}</strong></Card>)}
+              <div className="call-stats-grid overview-stats-grid">
+                {[{ label: "Calls placed", count: data.totals.calls }, { label: "Conversations started", count: data.totals.conversations }, { label: "Confirmed orders", count: data.totals.confirmed_orders }].map(({ label, count }) => <Card className="panel call-stat" key={label}><span>{label}</span><strong>{number(count)}</strong></Card>)}
               </div>
               <Card component="section" className="panel conversations-panel">
                 <div className="panel-heading">
