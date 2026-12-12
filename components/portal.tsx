@@ -8,6 +8,7 @@ import {
   AudioLines,
   BookOpen,
   Box as BoxIcon,
+  BarChart3,
   CalendarDays,
   Check,
   CreditCard,
@@ -34,6 +35,7 @@ import { Tickets } from "./tickets";
 import { Outbound } from "./outbound";
 import { Connections } from "./onboarding";
 import { AdminOverview } from "./admin-overview";
+import { AdminAnalytics } from "./admin-analytics";
 import { Notifications } from "./notifications";
 
 export const cacheAge = 5 * 60_000;
@@ -272,6 +274,13 @@ export const pages = [
     group: "Administration",
     description: "Manage customer accounts and the features they can use.",
   },
+  {
+    href: "analytics",
+    label: "Analytics",
+    icon: BarChart3,
+    group: "Administration",
+    description: "Track customer interactions, orders and deflection over time.",
+  },
 ];
 
 export function Portal({
@@ -322,7 +331,7 @@ export function Portal({
     [days, agent, section, workspace, data.is_admin, data.cache_scope, mutate],
   );
   async function refreshPage() {
-    if (section === "admin" || (data.is_admin && section === "dashboard" && !workspace)) {
+    if (section === "admin" || section === "analytics" || (data.is_admin && section === "dashboard" && !workspace)) {
       setBusy(true);
       try { await mutate("customers"); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
     } else {
@@ -347,7 +356,7 @@ export function Portal({
                   : page.description}
               </p>
             </div>
-            {section !== "outbound" && <Button variant="outline" className="berry-refresh" disabled={busy} onClick={() => void refreshPage()}><RefreshCw size={15} className={busy ? "spin" : ""} />{busy ? "Refreshing…" : "Refresh"}</Button>}
+            {section !== "outbound" && section !== "analytics" && <Button variant="outline" className="berry-refresh" disabled={busy} onClick={() => void refreshPage()}><RefreshCw size={15} className={busy ? "spin" : ""} />{busy ? "Refreshing…" : "Refresh"}</Button>}
           </div>
           {message && (
             <div className="toast success" role="status">
@@ -369,7 +378,9 @@ export function Portal({
               </Button>
             </div>
           )}
-          {section === "dashboard" && data.is_admin && !workspace ? (
+          {section === "analytics" && data.is_admin ? (
+            <AdminAnalytics customers={initialCustomers} />
+          ) : section === "dashboard" && data.is_admin && !workspace ? (
             <AdminOverview customers={initialCustomers} />
           ) : section === "dashboard" ? (
             <>

@@ -14,6 +14,7 @@ import {
   hashPassword,
 } from "@/lib/auth";
 import { getData } from "@/lib/data";
+import { getAdminAnalytics } from "@/lib/analytics";
 import { canAccessSection, resourceTools, standardTools, toolNames } from "@/lib/permissions";
 import { getCustomers } from "@/lib/customers";
 import { sendInvitation } from "@/lib/invitations";
@@ -211,6 +212,17 @@ async function handler(
         return Response.json({ ok: true });
       }
       throw new ApiError("Not found.", 404);
+    }
+    if (route === "analytics" && method === "GET") {
+      if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
+      const url = new URL(request.url);
+      const days = z.coerce.number().int().min(7).max(90).parse(url.searchParams.get("days") || 30);
+      const workspace = url.searchParams.get("workspace") ? uuid.parse(url.searchParams.get("workspace")) : undefined;
+      if (workspace) {
+        const [target] = await sql`select id from customers c where c.id=${workspace} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
+        if (!target) throw new ApiError("Customer workspace not found.", 404);
+      }
+      return Response.json(await getAdminAnalytics(days, workspace), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (user.support_admin && method !== "GET" && route !== "logout") await audit(customer, "Admin support action attempted", `${user.email} · ${method} ${route || ""}`);
     if (user.is_admin && !["data", "logout", "agents"].includes(route || "")) throw new ApiError("Customer workspace access required.", 403);

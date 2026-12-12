@@ -20,7 +20,7 @@ export function WorkspacePage({ section, workspace }: { section: string; workspa
   const { data: customers, error: customersError, mutate: refreshCustomers } = useSWR<Customer[]>(account.is_admin && allowed ? "customers" : null, path => apiWithCache<Customer[]>(path, account.cache_scope), { ...options, fallbackData: browserReady ? cachedApi<Customer[]>("customers", account.cache_scope) : undefined });
   const target = account.is_admin && section === "agents" ? workspace || customers?.[0]?.id || "" : account.is_admin && section === "dashboard" ? workspace : "";
   const validTarget = !target || customers?.some(customer => customer.id === target);
-  const needsData = section !== "outbound" && section !== "admin" && !(account.is_admin && section === "dashboard" && !target);
+  const needsData = section !== "outbound" && section !== "admin" && section !== "analytics" && !(account.is_admin && section === "dashboard" && !target);
   const key = needsData && allowed && (!account.is_admin || customers) && validTarget ? `data?section=${section}${target && ["agents", "dashboard"].includes(section) ? `&workspace=${encodeURIComponent(target)}` : ""}` : null;
   const { data, error, mutate } = useSWR<PortalData>(key, path => section === "messages" ? api(path, "GET", undefined, account.cache_scope) : apiWithCache<PortalData>(path, account.cache_scope), { ...options, ...(section === "messages" ? { dedupingInterval: 5000, refreshInterval: 10000 } : {}), fallbackData: browserReady && key ? cachedApi<PortalData>(key, account.cache_scope) : undefined });
   if (!allowed) redirect("/dashboard");

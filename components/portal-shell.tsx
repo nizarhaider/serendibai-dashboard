@@ -24,7 +24,7 @@ export function PortalShell({ account, children }: { account: Account; children:
       const data = await apiWithCache(path, account.cache_scope);
       await updateSWR(path, data, { revalidate: false });
     };
-    const sections = pages.map(page => page.href).filter(name => canAccessSection(account, name) && !["outbound", "admin"].includes(name));
+    const sections = pages.map(page => page.href).filter(name => canAccessSection(account, name) && !["outbound", "admin", "analytics"].includes(name));
     const tasks: Promise<unknown>[] = sections.map(name => warm(`data?section=${name}`));
     if (canAccessSection(account, "connections")) tasks.push(warm("connections"));
     if (!account.is_admin && !account.read_only && canAccessSection(account, "outbound")) {
