@@ -153,6 +153,8 @@ export type PortalData = {
     minutes: number | null;
     inbound_minutes: number | null;
     outbound_minutes: number | null;
+    conversations: number;
+    confirmed_orders: number;
   };
   attention: { tickets: number; orders: number; appointments: number };
 };
