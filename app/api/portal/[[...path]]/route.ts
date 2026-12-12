@@ -458,11 +458,12 @@ async function handler(
       }
     }
     if (route === "products") {
+      const devCatalogue = (process.env.CATALOG_DEV_CUSTOMERS || "").split(",").map(value => value.trim()).includes(customer);
       if (id === "import-website" && method === "POST") {
         if (!canAccessSection(user, "catalogue")) throw new ApiError("This page is not available for your account.", 403);
         if (!process.env.LINKED_SERVICE_URL || !process.env.LINKED_BRIDGE_SECRET) throw new ApiError("Website import is unavailable.", 503);
         const { website_url } = z.object({ website_url: z.url({ protocol: /^https?$/ }).max(800).refine(value => !new URL(value).username && !new URL(value).password, "Remove credentials from the URL.") }).parse(await request.json());
-        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer, website: website_url, kind: "products" }), signal: AbortSignal.timeout(45000) });
+        const response = await fetch(`${process.env.LINKED_SERVICE_URL}/import-website`, { method: "POST", headers: { Authorization: `Bearer ${process.env.LINKED_BRIDGE_SECRET}`, "Content-Type": "application/json" }, body: JSON.stringify({ customer, website: website_url, kind: devCatalogue ? "dev-products" : "products" }), signal: AbortSignal.timeout(45000) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new ApiError(result.detail || "Website import failed. Your catalogue was not changed.");
         await audit(customer, "Website catalogue imported", `${result.count} products`);
@@ -471,11 +472,14 @@ async function handler(
       if (id && path[2] === "image") {
         uuid.parse(id);
         if (method === "GET") {
-          const [row] = await sql`select image,image_type,website_image_url from portal_products where id=${id} and customer_id=${customer} and (image is not null or website_image_url<>'')`;
+          const [row] = devCatalogue
+            ? await sql`select i.image,i.image_type,p.website_image_url from portal_catalog_dev_products p left join portal_catalog_dev_images i on i.product_id=p.id and i.url=p.website_image_url where p.id=${id} and p.customer_id=${customer} and (i.image is not null or p.website_image_url<>'')`
+            : await sql`select image,image_type,website_image_url from portal_products where id=${id} and customer_id=${customer} and (image is not null or website_image_url<>'')`;
           if (!row) throw new ApiError("Product image not found.", 404);
           if (!row.image) return Response.redirect(row.website_image_url);
           return new Response(row.image, { headers: { "Content-Type": row.image_type, "Cache-Control": "private, no-store" } });
         }
+        if (devCatalogue) throw new ApiError("The development website catalogue is read-only.", 409);
         if (method === "POST") {
           const form = await request.formData(), file = form.get("image");
           if (!(file instanceof File) || file.size === 0 || file.size > 5000000) throw new ApiError("Choose an image smaller than 5 MB.");
@@ -491,6 +495,7 @@ async function handler(
         }
       }
       if (method === "POST") {
+        if (devCatalogue) throw new ApiError("The development website catalogue is read-only.", 409);
         const { rows } = z
           .object({ rows: z.array(product).min(1).max(500) })
           .parse(await request.json());
@@ -512,6 +517,7 @@ async function handler(
         return Response.json({ ok: true, count: rows.length, products: saved.map(([row]) => row) });
       }
       if (id && method === "DELETE") {
+        if (devCatalogue) throw new ApiError("The development website catalogue is read-only.", 409);
         uuid.parse(id);
         await sql`delete from portal_products where id=${id} and customer_id=${customer}`;
         return Response.json({ ok: true });
