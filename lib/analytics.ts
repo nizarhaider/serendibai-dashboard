@@ -2,7 +2,7 @@ import { db } from "./db";
 
 export async function getAdminAnalytics(days: number, workspace?: string) {
   const sql = db();
-  const [report] = await sql`
+  const [row] = await sql`
     with bounds as (
       select ((now() at time zone 'Asia/Colombo')::date - (${days} - 1))::timestamp at time zone 'Asia/Colombo' as starts_at,
              ((now() at time zone 'Asia/Colombo')::date + 1)::timestamp at time zone 'Asia/Colombo' as ends_at,
@@ -102,6 +102,6 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
       'agents',coalesce((select jsonb_agg(jsonb_build_object('id',agent_id,'name',agent_name,'calls',calls,'missed_calls',missed_calls,'conversations',conversations,'orders',orders,'deflection_rate',deflection_rate) order by agent_name) from agent_metrics),'[]'::jsonb)
     ) as report from counts
   `;
-  if (!report) throw new Error("Analytics query returned no report.");
-  return report;
+  if (!row?.report) throw new Error("Analytics query returned no report.");
+  return row.report;
 }
