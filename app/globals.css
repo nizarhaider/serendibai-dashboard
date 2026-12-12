@@ -2247,6 +2247,20 @@ td small, .catalogue-banner p, .upload-zone p, .panel-heading p { font-size: 12p
   .conversation-summary { padding-left: 18px; padding-right: 18px; gap: 12px 18px; }
   .list-toolbar { padding: 16px 18px; flex-wrap: wrap; }
   .list-toolbar .search-input, .toolbar-actions .search-input { flex-basis: 100%; max-width: none; }
+  .records-panel > .list-toolbar { gap: 10px; }
+  .records-panel > .list-toolbar > .search-input,
+  .records-panel > .list-toolbar > select { width: 100%; max-width: none; }
+  .orders-table-wrap { overflow: visible; }
+  .orders-table, .orders-table tbody { display: block; width: 100%; min-width: 0; }
+  .orders-table thead { display: none; }
+  .orders-table tbody { padding: 12px; }
+  .orders-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-bottom: 12px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); }
+  .orders-table tr:last-child { margin-bottom: 0; }
+  .orders-table td, .orders-table td:nth-child(3), .orders-table td:nth-child(4) { display: flex; flex-direction: column; min-width: 0; padding: 10px 0; overflow-wrap: anywhere; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .orders-table td::before { content: attr(data-label); margin-bottom: 4px; color: var(--legacy-muted); font-size: 10px; font-weight: 600; }
+  .orders-table td:nth-child(3), .orders-table td:nth-child(4), .orders-table td:last-child { grid-column: 1 / -1; }
+  .orders-table td:last-child { border-bottom: 0; }
+  .orders-table td:last-child > * { width: 100%; }
   .catalogue-banner .button { flex: 1 1 auto; }
   .modal-actions .button { flex: 1 1 auto; white-space: normal; }
   .list-footer { padding: 16px 18px; flex-wrap: wrap; }

@@ -54,13 +54,13 @@ export function Orders({
             <thead><tr><th>Customer</th><th>Contact</th><th>Items</th><th>Delivery address</th><th>Payment</th><th>Order date</th><th>Status</th></tr></thead>
             <tbody>{records.map((order) => (
               <tr key={order.id}>
-                <td>{order.customer_name}</td>
-                <td>{order.customer_phone || "—"}</td>
-                <td>{items(order)}</td>
-                <td>{order.delivery_address || "—"}</td>
-                <td>{order.payment_method?.replaceAll("_", " ") || "—"}</td>
-                <td>{date(order.created_at)}</td>
-                <td><RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} /></td>
+                <td data-label="Customer">{order.customer_name || "—"}</td>
+                <td data-label="Contact">{order.customer_phone || "—"}</td>
+                <td data-label="Items">{items(order) || "—"}</td>
+                <td data-label="Delivery address">{order.delivery_address || "—"}</td>
+                <td data-label="Payment">{order.payment_method?.replaceAll("_", " ") || "—"}</td>
+                <td data-label="Order date">{date(order.created_at)}</td>
+                <td data-label="Status"><RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} /></td>
               </tr>
             ))}</tbody>
           </table>
