@@ -2872,6 +2872,7 @@ html:not(.dark) { --analytics-blue: #477cb9; --analytics-gold: #ad791b; }
 .message-contact span { overflow:hidden; color:var(--portal-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .message-conversation { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:0; border-radius:0; }
 .message-thread { overflow-y:auto; align-content:start; }
+.call-transcript { display:block; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; }
 .message-bubble p { margin:0 0 8px; }
 .message-empty { padding:20px; color:var(--portal-muted); font-size:13px; }
 @media(max-width:650px){.message-inbox{grid-template-columns:minmax(120px, 38%) minmax(0, 1fr); min-height:440px}.message-contact{padding:12px}.message-thread{padding:12px}}

@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   MessageSquareText,
   PhoneOutgoing,
+  PhoneIncoming,
   PackageCheck,
   RefreshCw,
   Users,
@@ -207,6 +208,13 @@ export const pages = [
     description: "Review conversations and see what needs your attention.",
   },
   {
+    href: "inbound_calls",
+    label: "Inbound calls",
+    icon: PhoneIncoming,
+    group: "Daily work",
+    description: "Review incoming calls and read their transcripts.",
+  },
+  {
     href: "outbound",
     label: "Outbound calls",
     icon: PhoneOutgoing,
@@ -300,14 +308,12 @@ export function Portal({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [days, setDays] = useState(30);
-  const [agent, setAgent] = useState("");
   const refreshId = useRef(0);
   const page = pages.find((page) => page.href === section)!;
   const title = data.is_admin && section === "dashboard" && workspace ? `${initialCustomers.find(customer => customer.id === workspace)?.business_name || "Workspace"} calls` :
     section === "dashboard" && data.read_only ? "Call history" : page.label;
   const refresh = useCallback(
-    async (nextDays = days, nextAgent = agent) => {
+    async (nextDays = 30, nextAgent = "") => {
       const id = ++refreshId.current;
       setBusy(true);
       setError("");
@@ -328,7 +334,7 @@ export function Portal({
         if (id === refreshId.current) setBusy(false);
       }
     },
-    [days, agent, section, workspace, data.is_admin, data.cache_scope, mutate],
+    [section, workspace, data.is_admin, data.cache_scope, mutate],
   );
   async function refreshPage() {
     if (section === "admin" || section === "analytics" || (data.is_admin && section === "dashboard" && !workspace)) {
@@ -387,63 +393,9 @@ export function Portal({
               <div className="call-stats-grid overview-stats-grid">
                 {[{ label: "Calls placed", count: number(data.totals.calls) }, { label: "Conversations started", count: number(data.totals.conversations) }, { label: "Confirmed orders", count: number(data.totals.confirmed_orders) }, { label: "Deflection rate", count: `${number(data.totals.deflection_rate)}%`, detail: "Interactions not converted to orders" }].map(({ label, count, detail }) => <Card className="panel call-stat" key={label}><span>{label}</span><strong>{count}</strong>{detail && <small>{detail}</small>}</Card>)}
               </div>
-              <Card component="section" className="panel conversations-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Conversations</h2>
-                  </div>
-                  <div className="toolbar-actions">
-                    <NativeSelect
-                      aria-label="Filter by agent"
-                      value={agent}
-                      disabled={busy}
-                      onChange={(e) => {
-                        setAgent(e.target.value);
-                        void refresh(days, e.target.value);
-                      }}
-                    >
-                      <option value="">All agents</option>
-                      {data.agents.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    <NativeSelect
-                      aria-label="Date range"
-                      value={days}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const d = Number(e.target.value);
-                        setDays(d);
-                        void refresh(d, agent);
-                      }}
-                    >
-                      <option value="7">Last 7 days</option>
-                      <option value="30">Last 30 days</option>
-                      <option value="90">Last 90 days</option>
-                    </NativeSelect>
-                  </div>
-                </div>
-                <div className="conversation-summary" aria-busy={busy}>
-                  <span>
-                    <strong>{number(data.totals.calls)}</strong> calls
-                  </span>
-                  <span>
-                    <strong>{number(data.totals.answered)}</strong> answered
-                  </span>
-                  <span>
-                    <strong>{number(data.totals.inbound_minutes)}</strong>{" "}
-                    inbound minutes
-                  </span>
-                  <span>
-                    <strong>{number(data.totals.outbound_minutes)}</strong>{" "}
-                    outbound minutes
-                  </span>
-                </div>
-                <CallHistory key={`${days}-${agent}`} data={data} />
-              </Card>
             </>
+          ) : section === "inbound_calls" ? (
+            <CallHistory data={data} />
           ) : section === "messages" ? (
             <MessageHistory data={data} />
           ) : section === "connections" ? (
