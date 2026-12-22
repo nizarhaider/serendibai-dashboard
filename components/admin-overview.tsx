@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Customer } from "@/lib/types";
 import { api, Status } from "./portal";
+import { TestAgent } from "./test-agent";
 
 type UsageRequest = Record<string, unknown>;
 type UsageBucket = { request_count: number; total_tokens: number; input_tokens: number; output_tokens: number; input_audio_tokens?: number; output_audio_tokens?: number; audio_seconds?: number; requests?: UsageRequest[][] };
@@ -172,6 +173,7 @@ export function AdminOverview({ customers }: { customers: Customer[] }) {
           <div className="admin-row-actions"><button className="button primary" disabled={!!opening} onClick={async () => { setOpening(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setOpening(""); } }}>Open workspace</button><Link href={`/dashboard?workspace=${customer.id}`} className="admin-row-action">View calls <ArrowUpRight size={15} /></Link><Link href={`/agents?workspace=${customer.id}`} className="admin-row-action">Manage agents <ArrowUpRight size={15} /></Link></div>
         </div>) : <p className="admin-empty">No customer workspaces yet.</p>}
       </Card>
+      <TestAgent />
       <Card component="section" className="panel admin-section admin-connections">
         <div className="panel-heading"><div><h2>WhatsApp numbers</h2><p>Connection status across workspaces.</p></div><span className="admin-count">{connections.length}</span></div>
         {connections.length ? connections.map(connection => <div className="admin-row" key={connection.id}>
