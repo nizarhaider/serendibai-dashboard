@@ -12,7 +12,7 @@ import { Button } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
 import { Switch } from "./ui/switch";
 
-type Connection = { id: string; agent_id: string; phone: string; status: string; qr?: string | null; qr_expires_at?: string | null; error?: string; voice_enabled: boolean; message_replies_enabled: boolean; message_reply_instructions: string };
+type Connection = { id: string; agent_id: string; phone: string; enabled: boolean; status: string; qr?: string | null; qr_expires_at?: string | null; error?: string; voice_enabled: boolean; message_replies_enabled: boolean; message_reply_instructions: string };
 const steps = ["Choose assistant", "Prepare phone", "Scan QR code", "Finish setup"];
 
 function Setup({ agents, businessName, standalone, onDone, initial }: { agents: Agent[]; businessName?: string; standalone?: boolean; onDone?: () => void; initial?: Connection }) {
@@ -82,7 +82,7 @@ export function Connections({ agents, cacheScope }: { agents: Agent[]; cacheScop
   const [error, setError] = useState("");
   const cleaned = useState(() => new Set<string>())[0];
   useEffect(() => {
-    const stale = links.filter(link => link.status !== "connected" && !cleaned.has(link.id));
+    const stale = links.filter(link => link.enabled && !link.phone && link.status !== "connected" && !cleaned.has(link.id));
     if (!stale.length) return;
     stale.forEach(link => cleaned.add(link.id));
     void Promise.all(stale.map(link => api(`connections/${link.id}`, "DELETE")))
