@@ -2,9 +2,12 @@ import { timingSafeEqual } from "node:crypto";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   const secret = process.env.LINKED_BRIDGE_SECRET || "";
   const provided = request.headers.get("authorization") || "";
   const expected = `Bearer ${secret}`;

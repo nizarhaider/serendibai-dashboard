@@ -2,12 +2,15 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { runtimeSecrets, validRuntimeUrl } from "@/lib/runtime";
 import { z } from "zod";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export const runtime = "nodejs";
 async function handler(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success)
     return new Response("Not found", { status: 404 });

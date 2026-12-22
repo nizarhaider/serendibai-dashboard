@@ -3,10 +3,13 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { z } from "zod";
 import { ApiError, checkOrigin, digest, hashPassword, rateLimit } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 const response = { message: "If an account uses that email, we’ll send a password reset link shortly." };
 
 export async function POST(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     checkOrigin(request);
     const ip = request.headers.get("x-nf-client-connection-ip") || "local";
@@ -33,6 +36,8 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     checkOrigin(request);
     await rateLimit(`password-reset-submit:${digest(request.headers.get("x-nf-client-connection-ip") || "local")}`, 10);

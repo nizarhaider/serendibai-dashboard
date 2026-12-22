@@ -3,8 +3,11 @@ import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
 import { ApiError, checkOrigin, digest, hashPassword, rateLimit } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export async function POST(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     checkOrigin(request);
     await rateLimit(`invite:${request.headers.get("x-nf-client-connection-ip") || "local"}`, 10);

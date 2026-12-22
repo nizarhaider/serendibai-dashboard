@@ -9,6 +9,7 @@ import type { Customer } from "@/lib/types";
 import { toolLabels, toolNames } from "@/lib/permissions";
 import { Search, Plus } from "lucide-react";
 import { api } from "./portal";
+import { useAccount } from "./portal-shell";
 
 export function Customers({ initial }: { initial: Customer[] }) {
   const [query, setQuery] = useState("");
@@ -17,6 +18,8 @@ export function Customers({ initial }: { initial: Customer[] }) {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const account = useAccount();
+  const development = account.environment === "development";
   async function save(customer: Customer) {
     setBusy(customer.id);
     setError("");
@@ -56,6 +59,7 @@ export function Customers({ initial }: { initial: Customer[] }) {
         <Button variant="ghost"
           className="button primary"
           onClick={() => setCreating(!creating)}
+          disabled={development}
         >
           <Plus size={16} />
           {creating ? "Cancel" : "New customer"}
@@ -136,9 +140,9 @@ export function Customers({ initial }: { initial: Customer[] }) {
           <div className="panel customer-card" key={customer.id}>
             <div className="customer-card-header">
               <span><strong>{customer.business_name}</strong><small>{customer.users.map((user) => user.email).join(", ") || "No users assigned"}</small></span>
-              <Button variant="ghost" className="button primary" disabled={!!busy} onClick={async () => { setBusy(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setBusy(""); } }}>Open workspace</Button>
+              <Button variant="ghost" className="button primary" disabled={!!busy} onClick={async () => { setBusy(customer.id); setError(""); try { if (account.environment === "production") await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = `/dashboard?workspace=${encodeURIComponent(customer.id)}`; } catch (e) { setError((e as Error).message); setBusy(""); } }}>Open workspace</Button>
             </div>
-            <details><summary>Manage users and access</summary>
+            {!development && <details><summary>Manage users and access</summary>
             <div className="customer-access">
               <h3>Users</h3>
               <p className="muted">Each user invited here shares this workspace’s feature access.</p>
@@ -222,7 +226,7 @@ export function Customers({ initial }: { initial: Customer[] }) {
                 finally { setBusy(""); }
               }}>{busy === `delete:${customer.id}` ? "Deleting…" : "Delete workspace"}</Button>
             </div>
-            </details>
+            </details>}
           </div>
         ))}
       {!customers.some((customer) =>

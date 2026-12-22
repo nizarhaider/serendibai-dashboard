@@ -17,9 +17,11 @@ const label = (value: string) => value.replace("_", " ");
 export function Tickets({
   data,
   refresh,
+  readOnly,
 }: {
   data: PortalData;
   refresh: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
@@ -61,13 +63,13 @@ export function Tickets({
                     <span className={`priority ${ticket.priority}`}>
                       {label(ticket.priority)}
                     </span>
-                    <RecordStatus
+                    {readOnly ? <span>{ticket.status}</span> : <RecordStatus
                       id={ticket.id}
                       resource="tickets"
                       value={ticket.status}
                       options={["open", "in_progress", "resolved", "closed"]}
                       refresh={refresh}
-                    />
+                    />}
                   </div>
                 </div>
                 <details className="record-extra">

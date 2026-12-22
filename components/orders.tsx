@@ -16,10 +16,10 @@ const date = (value: string) =>
 const items = (order: Order) =>
   order.items.map((item) => `${item.quantity} × ${item.name}${item.details || item.size ? ` (${item.details || item.size})` : ""}`).join(", ");
 
-function TestOrderTag({ order, refresh }: { order: Order; refresh: () => Promise<void> }) {
+function TestOrderTag({ order, refresh, readOnly }: { order: Order; refresh: () => Promise<void>; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return <div className="test-order-tag"><span>{order.is_test ? "Test order" : "Mark as test"}</span><Switch size="sm" aria-label={`Mark ${order.customer_name}'s order as test`} checked={order.is_test} disabled={busy} onCheckedChange={async checked => {
+  return <div className="test-order-tag"><span>{order.is_test ? "Test order" : "Mark as test"}</span><Switch size="sm" aria-label={`Mark ${order.customer_name}'s order as test`} checked={order.is_test} disabled={readOnly || busy} onCheckedChange={async checked => {
     setBusy(true);
     setError("");
     try {
@@ -36,9 +36,11 @@ function TestOrderTag({ order, refresh }: { order: Order; refresh: () => Promise
 export function Orders({
   data,
   refresh,
+  readOnly,
 }: {
   data: PortalData;
   refresh: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
@@ -78,8 +80,8 @@ export function Orders({
                 <td>{order.delivery_address || "—"}</td>
                 <td>{order.payment_method?.replaceAll("_", " ") || "—"}</td>
                 <td>{date(order.created_at)}</td>
-                <td><RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} /></td>
-                <td data-label="Test order"><TestOrderTag order={order} refresh={refresh} /></td>
+                <td>{readOnly ? order.status : <RecordStatus id={order.id} resource="orders" value={order.status} options={["placed", "processing", "completed", "cancelled"]} refresh={refresh} />}</td>
+                <td data-label="Test order"><TestOrderTag order={order} refresh={refresh} readOnly={readOnly} /></td>
               </tr>
             ))}</tbody>
           </table>

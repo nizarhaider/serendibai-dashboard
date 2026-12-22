@@ -4,12 +4,15 @@ import { db } from "@/lib/db";
 import { digest, ApiError } from "@/lib/auth";
 import { runtimeSecrets, validRuntimeUrl } from "@/lib/runtime";
 import { standardTools } from "@/lib/permissions";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export const runtime = "nodejs";
 async function handler(
   request: Request,
   { params }: { params: Promise<{ operation: string }> },
 ) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
     if (!token) throw new ApiError("Unauthorized", 401);

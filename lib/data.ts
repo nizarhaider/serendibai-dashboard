@@ -8,11 +8,16 @@ export async function getData(
   agent?: string,
   section = "dashboard",
   workspace?: string,
+  development = false,
+  admin = false,
 ): Promise<PortalData> {
   const sql = db();
-  const [account] = await sql`select c.business_name,c.website_url,u.display_name,(u.is_admin and u.customer_id=c.id) as is_admin,c.portal_read_only as read_only,c.portal_tools as allowed_tools from customers c join portal_users u on u.email=${email} and (u.customer_id=c.id or u.is_admin) where c.id=${customer}`;
+  const [account] = development && admin
+    ? await sql`select c.business_name,c.website_url,${email} as display_name,true as is_admin,c.portal_read_only as read_only,c.portal_tools as allowed_tools from customers c where c.id=${workspace || customer}`
+    : await sql`select c.business_name,c.website_url,u.display_name,(u.is_admin and u.customer_id=c.id) as is_admin,c.portal_read_only as read_only,c.portal_tools as allowed_tools from customers c join portal_users u on u.email=${email} and (u.customer_id=c.id or u.is_admin) where c.id=${customer}`;
   if (!account) throw new Error("Workspace not found.");
-  if (workspace && account.is_admin && ["agents", "dashboard"].includes(section)) {
+  if (development && admin) account.read_only = true;
+  if (workspace && account.is_admin) {
     const [target] = await sql`select id,portal_tools from customers c where id=${workspace} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
     if (!target) throw new Error("Workspace not found.");
     customer = target.id;

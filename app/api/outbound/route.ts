@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { caseSignature, normalizePhone } from "@/lib/cases";
 import { validRuntimeUrl } from "@/lib/runtime";
 import { extractResults } from "@/lib/outbound";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -23,6 +24,8 @@ const normalizeMobile = (value: string) => {
 };
 
 async function handler(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     const user = await requireUser();
     if (user.is_admin) throw new ApiError("Customer workspace access required.", 403);

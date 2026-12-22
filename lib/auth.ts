@@ -24,7 +24,7 @@ export async function session() {
   const token = (await cookies()).get("portal_session")?.value;
   if (!token) return null;
   const [user] =
-    await db()`select u.id,u.email,c.id as customer_id,(u.is_admin and s.support_customer_id is null) as is_admin,(u.is_admin and s.support_customer_id is not null) as support_admin,(u.onboarding_completed or (u.is_admin and s.support_customer_id is not null)) as onboarding_completed,u.display_name,c.business_name,c.portal_read_only as read_only,c.portal_tools as allowed_tools from portal_sessions s join portal_users u on u.id=s.user_id join customers c on c.id=case when u.is_admin then coalesce(s.support_customer_id,u.customer_id) else u.customer_id end where s.token_hash=${digest(token)} and s.expires_at>now()`;
+    await db("production")`select u.id,u.email,c.id as customer_id,(u.is_admin and s.support_customer_id is null) as is_admin,(u.is_admin and s.support_customer_id is not null) as support_admin,(u.onboarding_completed or (u.is_admin and s.support_customer_id is not null)) as onboarding_completed,u.display_name,c.business_name,c.portal_read_only as read_only,c.portal_tools as allowed_tools from portal_sessions s join portal_users u on u.id=s.user_id join customers c on c.id=case when u.is_admin then coalesce(s.support_customer_id,u.customer_id) else u.customer_id end where s.token_hash=${digest(token)} and s.expires_at>now()`;
   return user as ({ id: string; email: string; customer_id: string; onboarding_completed: boolean; display_name: string; business_name: string; support_admin: boolean } & Access) | undefined;
 }
 export async function requireUser() {
@@ -43,14 +43,14 @@ export function checkOrigin(request: Request) {
 }
 export async function rateLimit(key: string, limit: number, seconds = 900) {
   const [row] =
-    await db()`insert into portal_rate_limits(key,expires_at) values(${key},now()+${seconds}*interval '1 second') on conflict(key) do update set attempts=case when portal_rate_limits.expires_at<now() then 1 else portal_rate_limits.attempts+1 end, expires_at=case when portal_rate_limits.expires_at<now() then excluded.expires_at else portal_rate_limits.expires_at end returning attempts`;
+    await db("production")`insert into portal_rate_limits(key,expires_at) values(${key},now()+${seconds}*interval '1 second') on conflict(key) do update set attempts=case when portal_rate_limits.expires_at<now() then 1 else portal_rate_limits.attempts+1 end, expires_at=case when portal_rate_limits.expires_at<now() then excluded.expires_at else portal_rate_limits.expires_at end returning attempts`;
   if (row.attempts > limit)
     throw new ApiError("Too many requests. Please try again later.", 429);
 }
 export async function login(email: string, password: string, ip: string) {
   await rateLimit(`login:${digest(ip)}`, 10);
   const [user] =
-    await db()`select * from portal_users where email=${email.toLowerCase()}`;
+    await db("production")`select * from portal_users where email=${email.toLowerCase()}`;
   const [salt, expected] = (user?.password_hash || "invalid:00").split(":");
   const supplied = scryptSync(password, salt, 64);
   const stored = Buffer.from(expected, "hex");
@@ -61,7 +61,7 @@ export async function login(email: string, password: string, ip: string) {
   )
     throw new ApiError("Email or password is incorrect.", 401);
   const token = randomBytes(32).toString("hex");
-  const sql = db();
+  const sql = db("production");
   await sql.transaction([
     sql`delete from portal_sessions where expires_at<=now()`,
     sql`delete from portal_rate_limits where expires_at<=now()`,

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { db, audit } from "@/lib/db";
+import { db, audit, withDatabaseScope } from "@/lib/db";
 import {
   ApiError,
   checkOrigin,
@@ -72,12 +72,24 @@ const agentSchema = z.object({
 async function handler(
   request: Request,
   context: { params: Promise<{ path?: string[] }> },
-) {
+  scoped = false,
+  authedUser?: Awaited<ReturnType<typeof requireUser>>,
+): Promise<Response> {
   try {
     const path = (await context.params).path || [],
       route = path[0],
       id = path[1],
       method = request.method;
+    if (!scoped && route !== "login" && route !== "environment") {
+      const environment = (await cookies()).get("portal_environment")?.value;
+      if (environment === "development") {
+        const user = authedUser || await requireUser();
+        if (!user.is_admin && !user.support_admin) throw new ApiError("Development access is restricted to administrators.", 403);
+        db("development");
+        return withDatabaseScope("development", () => handler(request, context, true, user));
+      }
+      if (environment && environment !== "production") throw new ApiError("Invalid portal environment.", 400);
+    }
     if (method !== "GET") checkOrigin(request);
     if (route === "login" && method === "POST") {
       const body = z
@@ -91,21 +103,37 @@ async function handler(
         body.password,
         request.headers.get("x-nf-client-connection-ip") || "local",
       );
+      (await cookies()).delete("portal_environment");
       return Response.json({ ok: true });
     }
-    const user = await requireUser(),
+    let user = authedUser || await requireUser();
+    const
       customer = user.customer_id,
       sql = db();
+    const development = (await cookies()).get("portal_environment")?.value === "development";
+    if (development && user.support_admin) user = { ...user, is_admin: true, support_admin: false };
+    user = { ...user, environment: development ? "development" : "production" };
+    if (development && method !== "GET" && !["environment", "logout", "support-workspace"].includes(route || "")) throw new ApiError("Development portal is read-only.", 403);
+    if (development && ((route === "connections" || route === "onboarding") || id === "import-website" && method === "POST" || route === "manual-label-status" || route === "manual-label" || route === "cases" || route === "outbound" || route === "customers" && (method === "POST" || id && method === "DELETE" || path[2] === "invite")))
+      throw new ApiError("This action is unavailable in Development.", 403);
+    if (route === "environment" && method === "POST") {
+      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
+      const { environment } = z.object({ environment: z.enum(["production", "development"]) }).parse(await request.json());
+      if (environment === "development") db("development");
+      (await cookies()).set("portal_environment", environment, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 43200 });
+      return Response.json({ environment });
+    }
     if (method !== "GET") await rateLimit(`write:${user.id}`, 120, 60);
     if (route === "support-workspace" && method === "POST") {
-      if (!user.is_admin) throw new ApiError("Administrator access required.", 403);
       const { customer_id } = z.object({ customer_id: uuid.nullable() }).parse(await request.json());
+      if (!user.is_admin && !(user.support_admin && !customer_id)) throw new ApiError("Administrator access required.", 403);
       if (customer_id) {
         const [target] = await sql`select id from customers c where c.id=${customer_id} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
         if (!target) throw new ApiError("Customer workspace not found.", 404);
       }
+      if (development) return Response.json({ ok: true, workspace: customer_id });
       const store = await cookies();
-      const updated = await sql`update portal_sessions set support_customer_id=${customer_id} where token_hash=${digest(store.get("portal_session")?.value || "")} and user_id=${user.id} and exists(select 1 from portal_users where id=${user.id} and is_admin) returning token_hash`;
+      const updated = await db("production")`update portal_sessions set support_customer_id=${customer_id} where token_hash=${digest(store.get("portal_session")?.value || "")} and user_id=${user.id} and exists(select 1 from portal_users where id=${user.id} and is_admin) returning token_hash`;
       if (!updated.length) throw new ApiError("Administrator access required.", 403);
       await audit(customer_id || customer, customer_id ? "Admin support access started" : "Admin support access ended", user.email);
       return Response.json({ ok: true });
@@ -287,8 +315,9 @@ async function handler(
       throw new ApiError("This feature is disabled for your workspace.", 403);
     if (route === "logout" && method === "POST") {
       const store = await cookies();
-      await sql`delete from portal_sessions where token_hash=${digest(store.get("portal_session")?.value || "")}`;
+      await db("production")`delete from portal_sessions where token_hash=${digest(store.get("portal_session")?.value || "")}`;
       store.delete("portal_session");
+      store.delete("portal_environment");
       return Response.json({ ok: true });
     }
     if (route === "data" && method === "GET") {
@@ -300,7 +329,9 @@ async function handler(
           .max(90)
           .parse(url.searchParams.get("days") || 30),
         filter = url.searchParams.get("agent");
-      const section = z.enum(["dashboard", "inbound_calls", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections", "settings", "payments"]).parse(url.searchParams.get("section") || "dashboard");
+        const section = z.enum(["dashboard", "inbound_calls", "messages", "appointments", "orders", "tickets", "knowledge", "catalogue", "agents", "outbound", "admin", "onboarding", "connections", "settings", "payments"]).parse(url.searchParams.get("section") || "dashboard");
+      const requestedWorkspace = url.searchParams.get("workspace") ? uuid.parse(url.searchParams.get("workspace")) : undefined;
+      if (!development && user.support_admin && requestedWorkspace && requestedWorkspace !== user.customer_id) throw new ApiError("Customer workspace not found.", 404);
       if (!canAccessSection(user, section)) throw new ApiError("This page is not available for your account.", 403);
       return Response.json(
         await getData(
@@ -309,7 +340,9 @@ async function handler(
           days,
           filter ? uuid.parse(filter) : undefined,
           section,
-          user.is_admin && ["agents", "dashboard"].includes(section) && url.searchParams.get("workspace") ? uuid.parse(url.searchParams.get("workspace")) : undefined,
+          (user.is_admin || user.support_admin) ? requestedWorkspace : undefined,
+          development,
+          user.is_admin,
         ),
         { headers: { "Cache-Control": "private, no-store" } },
       );
@@ -373,6 +406,7 @@ async function handler(
     }
     if (route === "message-threads" && method === "PATCH") {
       const b = z.object({ contact_phone: z.string().min(1).max(80), category: z.enum(["New inquiry", "Sales", "Support", "Product question", "Booking", "Other"]).optional(), status: z.enum(["Open", "Waiting", "Resolved"]).optional(), manual: z.boolean().optional() }).refine(value => value.category || value.status || value.manual !== undefined).parse(await request.json());
+      if (development && b.manual !== undefined) throw new ApiError("Manual conversation control is unavailable in Development.", 403);
       let threadPhone = b.contact_phone;
       if (b.manual !== undefined) {
         if (user.is_admin || user.read_only || !canAccessSection(user, "messages")) throw new ApiError("You cannot change chat labels.", 403);

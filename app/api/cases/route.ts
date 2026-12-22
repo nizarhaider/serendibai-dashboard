@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { ApiError, checkOrigin } from "@/lib/auth";
 import { caseSlugs, caseStatus, getCases, registerCase } from "@/lib/cases";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 
 export const runtime = "nodejs";
 const input = z.object({ phone: z.string().max(30), case: z.enum(caseSlugs), company: z.literal("") });
 const headers = { "Cache-Control": "no-store" };
 
 async function handler(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     if (request.method === "GET") {
       const id = new URL(request.url).searchParams.get("id");

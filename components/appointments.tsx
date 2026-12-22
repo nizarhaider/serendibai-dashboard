@@ -10,9 +10,11 @@ import { RecordFilters } from "./record-filters";
 export function Appointments({
   data,
   refresh,
+  readOnly,
 }: {
   data: PortalData;
   refresh: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("upcoming");
@@ -73,13 +75,13 @@ export function Appointments({
                     <h3>{a.customer_name}</h3>
                     <p>{a.service}</p>
                   </div>
-                  <RecordStatus
+                  {readOnly ? <span>{a.status}</span> : <RecordStatus
                     id={a.id}
                     resource="appointments"
                     value={a.status}
                     options={["booked", "completed", "cancelled"]}
                     refresh={refresh}
-                  />
+                  />}
                 </div>
                 <div className="record-meta">
                   <time>

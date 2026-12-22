@@ -413,11 +413,11 @@ export function Portal({
           ) : section === "outbound" ? (
             <Outbound cacheScope={data.cache_scope} />
           ) : section === "appointments" ? (
-            <Appointments data={data} refresh={refresh} />
+            <Appointments data={data} refresh={refresh} readOnly={data.read_only} />
           ) : section === "orders" ? (
-            <Orders data={data} refresh={refresh} />
+            <Orders data={data} refresh={refresh} readOnly={data.read_only} />
           ) : section === "tickets" ? (
-            <Tickets data={data} refresh={refresh} />
+            <Tickets data={data} refresh={refresh} readOnly={data.read_only} />
           ) : (
             <Resources
               section={section}

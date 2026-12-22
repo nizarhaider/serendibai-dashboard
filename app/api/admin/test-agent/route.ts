@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { rejectDevelopmentEnvironment } from "@/lib/environment";
 import { randomUUID } from "node:crypto";
 import { checkOrigin, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -20,6 +21,8 @@ async function testDb() {
 }
 
 export async function GET() {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   try {
     const user = await requireUser();
     if (!user.is_admin) return Response.json({ error: "Administrator access required." }, { status: 403 });
@@ -32,6 +35,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const blocked = await rejectDevelopmentEnvironment();
+  if (blocked) return blocked;
   let test: Awaited<ReturnType<typeof testDb>> | undefined;
   const run = randomUUID();
   try {
