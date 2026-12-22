@@ -62,7 +62,7 @@ export function PortalShell({ account, children }: { account: Account; children:
       setEnvironment(value);
       localStorage.setItem("portal_environment_changed", String(Date.now()));
       if (typeof BroadcastChannel !== "undefined") new BroadcastChannel("portal_environment").postMessage(value);
-      window.location.reload();
+      window.location.assign("/dashboard");
     } catch (e) { setError((e as Error).message); }
   };
   const navigation = <Box sx={{ width: 260, height: "100%", display: "flex", flexDirection: "column", p: 2 }}>

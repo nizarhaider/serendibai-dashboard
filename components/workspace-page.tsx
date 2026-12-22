@@ -19,7 +19,7 @@ export function WorkspacePage({ section, workspace }: { section: string; workspa
   const allowed = canAccessSection(account, section);
   const customerKey = `${account.environment}:customers`;
   const { data: customers, error: customersError, mutate: refreshCustomers } = useSWR<Customer[]>(account.is_admin && allowed ? customerKey : null, () => apiWithCache<Customer[]>("customers", account.cache_scope), { ...options, fallbackData: browserReady ? cachedApi<Customer[]>("customers", account.cache_scope) : undefined });
-  const target = (account.is_admin || account.support_admin) && !["admin", "analytics"].includes(section) ? workspace || (account.support_admin ? account.customer_id : section === "agents" ? customers?.[0]?.id || "" : "") : "";
+  const target = (account.is_admin || account.support_admin) && !["admin", "analytics"].includes(section) ? workspace || (account.support_admin ? account.customer_id : account.environment === "development" || section === "agents" ? customers?.[0]?.id || "" : "") : "";
   const validTarget = account.support_admin && !account.is_admin ? target === account.customer_id : !target || customers?.some(customer => customer.id === target);
   const needsData = section !== "outbound" && section !== "admin" && section !== "analytics" && !(account.is_admin && section === "dashboard" && !target);
   const key = needsData && allowed && (!account.is_admin || customers) && validTarget ? `${account.environment}:data?section=${section}${target ? `&workspace=${encodeURIComponent(target)}` : ""}` : null;
