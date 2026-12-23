@@ -113,10 +113,10 @@ export function Outbound({ cacheScope }: { cacheScope: string }) {
       } catch {
         if (!controller.signal.aborted) setLiveError(true);
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 4000);
+        if (!controller.signal.aborted) timer = setTimeout(poll, 3600000);
       }
     }
-    timer = setTimeout(poll, 4000);
+    timer = setTimeout(poll, 3600000);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [batchId, watching, cacheScope]);
 

@@ -27,7 +27,7 @@ function Setup({ agents, businessName, standalone, onDone, initial }: { agents: 
       setLink(current => current ? links.find(item => item.id === current.id) || null : standalone ? links.find(item => item.status !== "connected") || links[0] || null : null);
     } catch (e) { setError((e as Error).message); }
   }, [standalone]);
-  useEffect(() => { const initial = setTimeout(refresh, 0); const timer = setInterval(refresh, 5000); return () => { clearTimeout(initial); clearInterval(timer); }; }, [refresh]);
+  useEffect(() => { const initial = setTimeout(refresh, 0); const timer = setInterval(refresh, 3600000); return () => { clearTimeout(initial); clearInterval(timer); }; }, [refresh]);
   const start = useCallback(async (refreshQr = false) => {
     setBusy(true); setError("");
     try {
