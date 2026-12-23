@@ -2389,6 +2389,10 @@ th { background: #f8fafc; border-color: #e3e8ef; }
 .berry-shell { min-height: 100vh; background: #fff; }
 .berry-appbar.MuiAppBar-root { width: calc(100% - 260px); margin-left: 260px; background: #fff; }
 .berry-toolbar.MuiToolbar-root { min-height: 88px; padding: 16px 28px; gap: 12px; }
+.portal-environment-select.MuiInputBase-root { margin-left: auto; border-radius: 8px; color: #fff; font-weight: 700; }
+.portal-environment-select.MuiInputBase-root { background: #123047; }
+.portal-environment-select .MuiNativeSelect-select { min-width: 118px; padding: 9px 32px 9px 12px; color: inherit; font-weight: inherit; }
+.portal-environment-select .MuiSvgIcon-root { color: inherit; }
 .berry-refresh.MuiButton-root { margin-left: auto; gap: 8px; }
 .berry-brand { display: flex; align-items: center; gap: 10px; color: #121926; font-size: 20px; font-weight: 700; padding: 9px 8px; }
 .berry-workspace, .berry-user { display: flex; align-items: center; gap: 12px; padding: 14px 10px; }
