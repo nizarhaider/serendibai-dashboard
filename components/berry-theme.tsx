@@ -5,8 +5,8 @@ import { createTheme, ThemeProvider } from "@mui/material/styles";
 const theme = createTheme({
   palette: {
     mode: "dark",
-    primary: { light: "#8be7dc", main: "#54d1c2", dark: "#31aa9d" },
-    secondary: { light: "#8be7dc", main: "#54d1c2", dark: "#31aa9d" },
+    primary: { light: "#84a791", main: "#347052", dark: "#24513b" },
+    secondary: { light: "#84a791", main: "#347052", dark: "#24513b" },
     success: { light: "#9ce5c1", main: "#70d2a6", dark: "#3ba77b" },
     warning: { light: "#f5d58c", main: "#f2c66d", dark: "#c99736" },
     error: { light: "#ffaaa5", main: "#e57570", dark: "#ad4946" },

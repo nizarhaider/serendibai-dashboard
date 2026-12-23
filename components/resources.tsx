@@ -40,11 +40,13 @@ export function Resources({
   data,
   refresh,
   notify,
+  workspace,
 }: {
   section: string;
   data: PortalData;
   refresh: () => Promise<void>;
   notify: (s: string) => void;
+  workspace: string;
 }) {
   const [website, setWebsite] = useState(data.website_url || "");
   const [query, setQuery] = useState(""),
@@ -72,7 +74,7 @@ export function Resources({
       if (knowledge) {
         const form = new FormData();
         form.set("file", file);
-        await api("documents", "POST", form);
+        await api(`documents?workspace=${encodeURIComponent(workspace)}`, "POST", form);
         await refresh();
         notify(`${file.name} is ready for your agents.`);
       } else {
@@ -181,7 +183,7 @@ export function Resources({
     setBusy(true);
     setError("");
     try {
-      const result = await api("products", "POST", { rows });
+      const result = await api(`products?workspace=${encodeURIComponent(workspace)}`, "POST", { rows });
       const saved = rows.map((row, i) => ({ ...row, id: row.id || result.products[i].id }));
       setEditing(saved);
       for (const row of saved) {
@@ -189,7 +191,7 @@ export function Resources({
         if (photo && row.id) {
           const form = new FormData();
           form.set("image", photo);
-          await api(`products/${row.id}/image`, "POST", form);
+          await api(`products/${row.id}/image?workspace=${encodeURIComponent(workspace)}`, "POST", form);
         }
       }
       setEditing(null);
@@ -211,7 +213,7 @@ export function Resources({
     form.set("image", file);
     setBusy(true);
     try {
-      await api(`products/${product.id}/image`, "POST", form);
+      await api(`products/${product.id}/image?workspace=${encodeURIComponent(workspace)}`, "POST", form);
       await refresh();
       notify("Product photo saved. Agents can send it when customers ask to see it.");
     } catch (e) {
@@ -351,7 +353,7 @@ export function Resources({
                       className="document-title"
                       onClick={async () => {
                         try {
-                          setPreview(await api(`documents/${d.id}`));
+                          setPreview(await api(`documents/${d.id}?workspace=${encodeURIComponent(workspace)}`));
                         } catch (e) {
                           setError((e as Error).message);
                         }
@@ -648,7 +650,7 @@ export function Resources({
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await api(`${remove.kind}/${remove.id}`, "DELETE");
+                    await api(`${remove.kind}/${remove.id}?workspace=${encodeURIComponent(workspace)}`, "DELETE");
                     setRemove(null);
                     setEditing(null);
                     await refresh();
@@ -675,7 +677,7 @@ export function Resources({
             <Button variant="ghost" className="button primary" disabled={busy} onClick={async () => {
               setBusy(true); setError("");
               try {
-                const result = await api(`${knowledge ? "documents" : "products"}/import-website`, "POST", { website_url: website.trim() });
+                const result = await api(`${knowledge ? "documents" : "products"}/import-website?workspace=${encodeURIComponent(workspace)}`, "POST", { website_url: website.trim() });
                 setWebsiteImport(false); await refresh(); notify(knowledge ? `Website knowledge imported from ${result.count} pages.` : `${result.count} products imported from ${result.source || "website"}.${result.complete === false ? " This may be a partial import; existing products were kept." : ""}`);
               } catch (e) { setError((e as Error).message); setWebsiteImport(false); }
               finally { setBusy(false); }

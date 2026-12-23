@@ -137,9 +137,7 @@ export function Appointments({
           )}
         </div>
       )}
-      <div className="list-footer">
-        {appointments.length} bookings · All times in Sri Lanka
-      </div>
+      <div className="list-footer">{appointments.length} bookings</div>
     </Card>
   );
 }

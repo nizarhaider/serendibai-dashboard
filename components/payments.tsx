@@ -9,23 +9,24 @@ import { api } from "./portal";
 
 type PaymentMethod = { name: string; details: string };
 
-export function Payments({ notify }: { notify: (message: string) => void }) {
+export function Payments({ notify, workspace }: { notify: (message: string) => void; workspace: string }) {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const path = `payment-methods?workspace=${encodeURIComponent(workspace)}`;
 
   useEffect(() => {
-    api("payment-methods")
+    api(path)
       .then((result) => setMethods(result.payment_methods || []))
       .catch((e: Error) => setError(e.message));
-  }, []);
+  }, [path]);
 
   async function save(next: PaymentMethod[]) {
     setBusy(true);
     setError("");
     try {
-      const result = await api("payment-methods", "PUT", {
+      const result = await api(path, "PUT", {
         payment_methods: next,
       });
       setMethods(result.payment_methods);

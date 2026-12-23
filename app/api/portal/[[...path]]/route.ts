@@ -107,14 +107,22 @@ async function handler(
       return Response.json({ ok: true });
     }
     let user = authedUser || await requireUser();
-    const
-      customer = user.customer_id,
-      sql = db();
+    let customer = user.customer_id;
+    const sql = db();
     const development = (await cookies()).get("portal_environment")?.value === "development";
     if (development && user.support_admin) user = { ...user, is_admin: true, support_admin: false };
+    const requestedWorkspace = new URL(request.url).searchParams.get("workspace");
+    if (development && user.is_admin && requestedWorkspace && !["data", "agents", "customers"].includes(route || "")) {
+      const target = uuid.parse(requestedWorkspace);
+      const [workspace] = await sql`select id from customers c where c.id=${target} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
+      if (!workspace) throw new ApiError("Workspace not found.", 404);
+      customer = workspace.id;
+    }
     user = { ...user, environment: development ? "development" : "production" };
-    if (development && method !== "GET" && !["environment", "logout", "support-workspace"].includes(route || "")) throw new ApiError("Development portal is read-only.", 403);
-    if (development && ((route === "connections" || route === "onboarding") || id === "import-website" && method === "POST" || route === "manual-label-status" || route === "manual-label" || route === "cases" || route === "outbound" || route === "customers" && (method === "POST" || id && method === "DELETE" || path[2] === "invite")))
+    if (development && user.is_admin && ["notifications", "payment-methods", "connections"].includes(route || "") && !requestedWorkspace) throw new ApiError("Choose a Development workspace.", 400);
+    const developmentWorkspaceWrite = development && user.is_admin && !!requestedWorkspace && (["notifications", "payment-methods", "agents", "documents", "products"].includes(route || "") || route === "connections" && method === "PATCH");
+    if (development && method !== "GET" && !developmentWorkspaceWrite && !["environment", "logout", "support-workspace"].includes(route || "")) throw new ApiError("This Development action is unavailable.", 403);
+    if (development && (route === "onboarding" || route === "connections" && method !== "GET" && method !== "PATCH" || route === "manual-label-status" || route === "manual-label" || route === "cases" || route === "outbound" || route === "customers" && (method === "POST" || id && method === "DELETE" || path[2] === "invite")))
       throw new ApiError("This action is unavailable in Development.", 403);
     if (route === "environment" && method === "POST") {
       if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
@@ -254,7 +262,8 @@ async function handler(
       return Response.json(await getAdminAnalytics(days, workspace), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (user.support_admin && method !== "GET" && route !== "logout") await audit(customer, "Admin support action attempted", `${user.email} · ${method} ${route || ""}`);
-    if (user.is_admin && !["data", "logout", "agents"].includes(route || "")) throw new ApiError("Customer workspace access required.", 403);
+    const developmentAdminRoute = development && user.is_admin && !!requestedWorkspace && ["notifications", "payment-methods", "connections", "documents", "products"].includes(route || "");
+    if (user.is_admin && !["data", "logout", "agents"].includes(route || "") && !developmentAdminRoute) throw new ApiError("Customer workspace access required.", 403);
     if (!user.is_admin && !user.onboarding_completed && !["onboarding", "logout"].includes(route || ""))
       throw new ApiError("Complete WhatsApp onboarding before opening the workspace.", 403);
     if (!user.is_admin && user.read_only && !["data", "logout", "onboarding"].includes(route || ""))
@@ -455,7 +464,7 @@ async function handler(
       const workspace = new URL(request.url).searchParams.get("workspace");
       if (!workspace) throw new ApiError("Choose a customer workspace.", 400);
       const target = uuid.parse(workspace);
-      if (target === customer) throw new ApiError("Choose a customer workspace.", 403);
+      if (target === customer && !(development && user.is_admin && requestedWorkspace === target)) throw new ApiError("Choose a customer workspace.", 403);
       const [account] = await sql`select portal_tools from customers c where id=${target} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
       if (!account) throw new ApiError("Workspace not found.", 404);
       if (id) uuid.parse(id);

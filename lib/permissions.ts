@@ -10,7 +10,7 @@ export const resourceTools: Record<string, string> = {
   appointments: "book_appointment", orders: "create_order", tickets: "create_ticket",
 };
 export function canAccessSection(user: Access, section: string) {
-  if (user.is_admin) return user.environment === "development" ? ["dashboard", "inbound_calls", "messages", "appointments", "orders", "tickets", "admin", "analytics"].includes(section) : ["dashboard", "admin", "agents", "analytics"].includes(section);
+  if (user.is_admin) return user.environment === "development" ? ["dashboard", "inbound_calls", "messages", "appointments", "orders", "tickets", "agents", "knowledge", "catalogue", "connections", "settings", "payments", "admin", "analytics"].includes(section) : ["dashboard", "admin", "agents", "analytics"].includes(section);
   if (user.support_admin && section === "analytics") return true;
   if (section === "dashboard") return true;
   if (section === "inbound_calls") return true;
