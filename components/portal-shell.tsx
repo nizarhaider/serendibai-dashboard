@@ -51,7 +51,7 @@ export function PortalShell({ account, children }: { account: Account; children:
     window.addEventListener("storage", onStorage);
     return () => { channel?.close(); window.removeEventListener("storage", onStorage); };
   }, []);
-  const nav = pages.filter(page => canAccessSection(account, page.href)).map(page => account.is_admin ? { ...page, group: "Administration" } : page);
+  const nav = pages.filter(page => canAccessSection(account, page.href)).map(page => account.is_admin && account.environment !== "development" ? { ...page, group: "Administration" } : page);
   const page = pages.find(item => item.href === section);
   const title = section === "dashboard" && account.read_only ? "Call history" : page?.label || "Workspace";
   const initials = (account.display_name || account.business_name).charAt(0).toUpperCase();

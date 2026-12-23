@@ -297,12 +297,14 @@ export function Portal({
   initialCustomers = [],
   workspace = "",
   supportAdmin = false,
+  development = false,
 }: {
   initial: PortalData;
   section: string;
   initialCustomers?: Customer[];
   workspace?: string;
   supportAdmin?: boolean;
+  development?: boolean;
 }) {
   const { mutate } = useSWRConfig();
   const [filteredData, setFilteredData] = useState<PortalData | null>(null);
@@ -389,7 +391,7 @@ export function Portal({
           {section === "analytics" && (data.is_admin || supportAdmin) ? (
             <AdminAnalytics customers={initialCustomers} initialWorkspace={supportAdmin ? initialCustomers[0]?.id : ""} />
           ) : section === "dashboard" && data.is_admin && !workspace ? (
-            <AdminOverview customers={initialCustomers} development={data.cache_scope.startsWith("development:")} />
+            <AdminOverview customers={initialCustomers} development={development} />
           ) : section === "dashboard" ? (
             <>
               <div className="call-stats-grid overview-stats-grid">
@@ -401,7 +403,7 @@ export function Portal({
           ) : section === "messages" ? (
             <MessageHistory data={data} />
           ) : section === "connections" ? (
-            <Connections agents={data.agents} cacheScope={data.cache_scope} workspace={workspace} development={data.cache_scope.startsWith("development:")} />
+            <Connections agents={data.agents} cacheScope={data.cache_scope} workspace={workspace} development={development} />
           ) : section === "settings" ? (
             <Notifications workspace={workspace} />
           ) : section === "payments" ? (
