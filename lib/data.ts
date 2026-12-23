@@ -43,9 +43,9 @@ export async function getData(
         round(sum(c.duration_seconds)/60,1)::float as minutes,
         round(sum(c.duration_seconds) filter(where q.id is null)/60,1)::float as inbound_minutes,
         round(sum(c.duration_seconds) filter(where q.id is not null)/60,1)::float as outbound_minutes,
-        (select count(distinct portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)))::int from portal_messages m where m.customer_id=${customer} and m.direction='inbound' and m.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or m.agent_id=${agent || null}::uuid) and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)))) as conversations,
+        (select count(distinct portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)))::int from portal_messages m where m.customer_id=${customer} and m.direction='inbound' and m.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or m.agent_id=${agent || null}::uuid) and (${development} or not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid))))) as conversations,
         (select count(*)::int from portal_orders o where o.customer_id=${customer} and o.status<>'cancelled' and not o.is_test and o.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${agent || null}::uuid is null or o.agent_id=${agent || null}::uuid) and ${account.allowed_tools.includes("create_order")} and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(o.customer_phone))) as confirmed_orders
-        from portal_calls c left join portal_case_requests q on q.runtime_agent_id=c.agent_id and c.id=q.runtime_agent_id::text||':'||q.call_id and q.direction='outbound' where c.customer_id=${customer} and (${agent || null}::uuid is null or c.agent_id=${agent || null}::uuid) and c.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(c.customer_phone))` : [],
+        from portal_calls c left join portal_case_requests q on q.runtime_agent_id=c.agent_id and c.id=q.runtime_agent_id::text||':'||q.call_id and q.direction='outbound' where c.customer_id=${customer} and (${agent || null}::uuid is null or c.agent_id=${agent || null}::uuid) and c.created_at>=((now() at time zone 'Asia/Colombo')::date-(${days}-1))::timestamp at time zone 'Asia/Colombo' and (${development} or not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(c.customer_phone)))` : [],
       editable && dashboard ? sql`select
         (select count(*)::int from portal_tickets where customer_id=${customer} and status in ('open','in_progress') and ${account.allowed_tools.includes("create_ticket")}) as tickets,
         (select count(*)::int from portal_orders where customer_id=${customer} and status in ('placed','processing') and ${account.allowed_tools.includes("create_order")}) as orders,
@@ -58,7 +58,7 @@ export async function getData(
       generatedAt: Date.now(),
       ...account,
       email,
-      cache_scope: `${email}:${customer}`,
+      cache_scope: `${development ? "development" : "production"}:${email}:${customer}`,
       agents,
       documents,
       products,
