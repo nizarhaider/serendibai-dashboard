@@ -1,7 +1,7 @@
 "use client";
 
 import Card from "@mui/material/Card";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import useSWR from "swr";
 import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, MessageSquareText, PackageCheck, PhoneIncoming, RefreshCw, TrendingUp } from "lucide-react";
@@ -14,6 +14,9 @@ type Totals = { calls: number; conversations: number; orders: number; deflection
 type Trend = { day: string; calls: number; conversations: number; orders: number; deflection_rate: number | null };
 type Breakdown = { id: string | null; name: string; calls: number; conversations: number; orders: number; deflection_rate: number | null };
 type Report = { totals: Totals; trend: Trend[]; workspaces: Breakdown[]; agents: Breakdown[] };
+type CxIssue = { title: string; status: "Fixed" | "Open"; release_version: string };
+type CxRow = { id: string; at: string; customer: string; type: "chat" | "voice"; transcript: string; score: number; flagged: boolean; issues: CxIssue[] };
+type CxReport = { total: number; page: number; pageSize: number; rows: CxRow[] };
 const integer = (value: number) => new Intl.NumberFormat("en-US").format(value);
 const rate = (value: number | null) => value == null ? "—" : `${value.toFixed(1)}%`;
 const dayLabel = (day: string) => {
@@ -66,7 +69,7 @@ export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers
   const params = new URLSearchParams({ days: String(days) });
   if (workspace) params.set("workspace", workspace);
   const key = `analytics?${params}`;
-  const { data: report, error, isLoading, isValidating, mutate } = useSWR<Report>(key, path => api(path) as Promise<Report>, { revalidateOnFocus: true, shouldRetryOnError: false });
+  const { data: report, error, isLoading, isValidating, mutate } = useSWR<Report>(key, path => api(path) as Promise<Report>, { refreshInterval: 60 * 60 * 1000, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false });
   const busy = isLoading || isValidating;
   const totals = report?.totals;
   const breakdown = workspace ? report?.agents || [] : report?.workspaces || [];
@@ -95,5 +98,52 @@ export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers
       {rows.length ? <div className="analytics-table-wrap"><table><thead><tr><th>{workspace ? "Agent" : "Workspace"}</th><th>Inbound calls</th><th>Conversations</th><th>Orders</th><th>Deflection</th></tr></thead><tbody>{rows.map(row => <tr key={row.id || row.name}><td data-label={workspace ? "Agent" : "Workspace"}>{row.name}</td><td data-label="Inbound calls">{integer(row.calls)}</td><td data-label="Conversations">{integer(row.conversations)}</td><td data-label="Orders">{integer(row.orders)}</td><td data-label="Deflection">{rate(row.deflection_rate)}</td></tr>)}</tbody></table></div> : <p className="analytics-empty">No activity found for this selection.</p>}
       <p className="analytics-footnote">Conversation starts count each distinct valid phone once in the selected period. Orders marked as test, cancelled orders, and the internal test contacts are excluded. Deflection is the agreed proxy measure; it does not directly measure human handoffs.</p>
     </Card>
+    <CxConversations key={workspace} workspace={workspace} />
   </div>;
+}
+
+function CxConversations({ workspace }: { workspace: string }) {
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const params = new URLSearchParams({ page: String(page) });
+  if (workspace) params.set("workspace", workspace);
+  if (search) params.set("q", search);
+  const key = `cx-analytics?${params}`;
+  const { data, error, isLoading, isValidating, mutate } = useSWR<CxReport>(key, path => api(path) as Promise<CxReport>, {
+    refreshInterval: 60 * 60 * 1000,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+  });
+  const busy = isLoading || isValidating;
+  const pages = Math.max(1, Math.ceil((data?.total || 0) / (data?.pageSize || 50)));
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+  return <Card component="section" className="analytics-panel analytics-breakdown">
+    <div className="analytics-panel-heading"><div><h2>Customer experience conversations</h2><p>{data ? `${integer(data.total)} scored conversations; flagged scores are below 7.` : "Scored conversations and identified issues."}</p></div></div>
+    <form className="analytics-filters" onSubmit={submitSearch}>
+      <label>Search<input aria-label="Search CX conversations" type="search" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Phone, transcript or issue" /></label>
+      <Button type="submit" variant="outline" disabled={busy}>Search</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void mutate()}><RefreshCw size={15} className={busy ? "spin" : ""} />Refresh</Button>
+    </form>
+    {error && <div className="analytics-error" role="alert">{error.message}</div>}
+    {data?.rows.length ? <div className="analytics-table-wrap"><table><thead><tr><th>Date and time</th><th>Customer</th><th>Type</th><th>Transcript</th><th>Score</th><th>Issue</th><th>Status</th><th>Release</th></tr></thead><tbody>{data.rows.map(row => {
+      const fixed = row.issues.filter(issue => issue.status === "Fixed");
+      return <tr key={row.id}>
+        <td data-label="Date and time">{new Date(row.at).toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}</td>
+        <td data-label="Customer">{row.customer || "—"}</td>
+        <td data-label="Type">{row.type === "voice" ? "Voice" : "Message"}</td>
+        <td data-label="Transcript"><details><summary>View transcript</summary><pre>{row.transcript}</pre></details></td>
+        <td data-label="Score"><strong className={row.flagged ? "analytics-cx-flagged" : ""}>{row.score}/10</strong></td>
+        <td data-label="Issue">{row.issues.length ? row.issues.map(issue => issue.title).join("; ") : "—"}</td>
+        <td data-label="Status">{row.issues.length ? row.issues.map(issue => issue.status).join("; ") : "—"}</td>
+        <td data-label="Release">{fixed.length ? fixed.map(issue => issue.release_version).join("; ") : "—"}</td>
+      </tr>;
+    })}</tbody></table></div> : <p className="analytics-empty">{busy ? "Loading conversations…" : "No scored conversations found."}</p>}
+    <div className="analytics-filters"><span>Page {page} of {pages}</span><Button variant="outline" disabled={page <= 1 || busy} onClick={() => setPage(value => value - 1)}>Previous</Button><Button variant="outline" disabled={page >= pages || busy} onClick={() => setPage(value => value + 1)}>Next</Button></div>
+  </Card>;
 }

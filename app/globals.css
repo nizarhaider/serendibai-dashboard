@@ -2812,6 +2812,10 @@ html.dark .customer-create input { background: var(--portal-raised); color: var(
 .analytics-table-wrap th { color: var(--portal-muted); font-size: 10px; font-weight: 550; }
 .analytics-table-wrap td:first-child,.analytics-table-wrap th:first-child { text-align: left; padding-left: 2px; }
 .analytics-table-wrap tbody tr:hover { background: var(--portal-raised); }
+.analytics-cx-flagged { color: var(--analytics-gold); }
+.analytics-table-wrap td details { min-width: 180px; max-width: 420px; text-align: left; white-space: normal; }
+.analytics-table-wrap td details summary { cursor: pointer; color: var(--portal-accent); }
+.analytics-table-wrap td details pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .analytics-footnote { margin: 0; color: var(--portal-muted); font-size: 10px; line-height: 1.6; }
 .analytics-error { padding: 12px 14px; border: 1px solid #bc6262; border-radius: 9px; color: var(--portal-danger); font-size: 12px; }
 html.dark { --analytics-blue: #75a9e6; --analytics-gold: #e0b358; }

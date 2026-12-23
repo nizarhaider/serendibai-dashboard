@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth";
 import { getData } from "@/lib/data";
 import { getAdminAnalytics } from "@/lib/analytics";
+import { getCxConversationPage } from "@/lib/cx-analytics";
 import { canAccessSection, resourceTools, standardTools, toolNames } from "@/lib/permissions";
 import { getCustomers } from "@/lib/customers";
 import { sendInvitation } from "@/lib/invitations";
@@ -252,6 +253,19 @@ async function handler(
         if (!target) throw new ApiError("Customer workspace not found.", 404);
       }
       return Response.json(await getAdminAnalytics(days, workspace), { headers: { "Cache-Control": "private, no-store" } });
+    }
+    if (route === "cx-analytics" && method === "GET") {
+      if (!user.is_admin && !user.support_admin) throw new ApiError("Administrator access required.", 403);
+      const url = new URL(request.url);
+      const page = z.coerce.number().int().min(1).max(10000).parse(url.searchParams.get("page") || 1);
+      const search = z.string().trim().max(120).parse(url.searchParams.get("q") || "");
+      const workspace = url.searchParams.get("workspace") ? uuid.parse(url.searchParams.get("workspace")) : undefined;
+      if (user.support_admin && workspace !== user.customer_id) throw new ApiError("Customer workspace not found.", 404);
+      if (workspace) {
+        const [target] = await sql`select id from customers c where c.id=${workspace} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
+        if (!target) throw new ApiError("Customer workspace not found.", 404);
+      }
+      return Response.json(await getCxConversationPage(page, search, workspace), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (user.support_admin && method !== "GET" && route !== "logout") await audit(customer, "Admin support action attempted", `${user.email} · ${method} ${route || ""}`);
     if (user.is_admin && !["data", "logout", "agents"].includes(route || "")) throw new ApiError("Customer workspace access required.", 403);
