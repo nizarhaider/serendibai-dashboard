@@ -25,7 +25,7 @@ export function WorkspacePage({ section, workspace }: { section: string; workspa
   const key = needsData && allowed && (!account.is_admin || customers) && validTarget ? `${account.environment}:data?section=${section}${target ? `&workspace=${encodeURIComponent(target)}` : ""}` : null;
   const scopedCache = `${account.cache_scope}:${target || "self"}`;
   const requestPath = key?.replace(`${account.environment}:`, "") || null;
-  const { data, error, mutate } = useSWR<PortalData>(key, () => section === "messages" ? api(requestPath!, "GET", undefined, scopedCache) : apiWithCache<PortalData>(requestPath!, scopedCache), { ...options, ...(section === "messages" ? { dedupingInterval: 5000, refreshInterval: 10000 } : {}), fallbackData: browserReady && key ? cachedApi<PortalData>(key, scopedCache) : undefined });
+  const { data, error, mutate } = useSWR<PortalData>(key, () => section === "messages" ? api(requestPath!, "GET", undefined, scopedCache) : apiWithCache<PortalData>(requestPath!, scopedCache), { ...options, ...(section === "messages" ? { dedupingInterval: 15000, refreshInterval: 60000, refreshWhenHidden: false } : {}), fallbackData: browserReady && key ? cachedApi<PortalData>(key, scopedCache) : undefined });
   if (!allowed) redirect("/dashboard");
   if (!validTarget && customers) return <div role="alert" className="workspace-message">Workspace not found.</div>;
   const initialData = browserReady ? data || (key ? cachedApi<PortalData>(key, scopedCache) : undefined) : undefined;
