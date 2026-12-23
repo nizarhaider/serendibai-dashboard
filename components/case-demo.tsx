@@ -25,9 +25,24 @@ export function CaseDemo({ cases }: { cases: AgentCase[] }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const current = cases.find((item) => item.slug === selected);
   const id = selection?.id;
   const state = selection?.state;
+
+  async function refreshStatus() {
+    if (!id || refreshing) return;
+    setRefreshing(true);
+    try {
+      const response = await fetch(`/api/cases?id=${id}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not refresh call status.");
+      setSelection(current => current?.id === id ? { id, ...result } : current);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not refresh call status.");
+    } finally { setRefreshing(false); }
+  }
 
   useEffect(() => {
     if (!id || !state || !["pending", "preparing", "permission", "calling"].includes(state)) return;
@@ -39,7 +54,7 @@ export function CaseDemo({ cases }: { cases: AgentCase[] }) {
           setSelection((current) => current?.id === id ? { id, ...result } : current);
         }
       } catch {}
-    }, 3000);
+    }, 3600000);
     return () => clearInterval(timer);
   }, [id, state]);
 
@@ -71,7 +86,7 @@ export function CaseDemo({ cases }: { cases: AgentCase[] }) {
     <p className="case-intro">Choose an example for a WhatsApp callback. Calls start in English and follow your language.</p>
     <div className="case-tabs" aria-label="Choose a demo case">{cases.map((item) => <Button variant="ghost" key={item.slug} disabled={busy} aria-pressed={selected === item.slug} onClick={() => { setSelected(item.slug); setSelection(null); setError(""); }}>{item.title}</Button>)}</div>
     <Card component="section" className="case-card">
-      <div><p className="case-eyebrow">{current?.title} agent · Fictional business</p><h2>{current?.company_name}</h2><p>{current?.description}</p><p className="case-hint">{current?.caller_hint}</p><p>Use fictional details. These agents create demo records only. Calls are recorded and transcribed; public showcase clips will be selected separately.</p></div>
+      <div><p className="case-eyebrow">{current?.title} agent · Fictional business</p><h2>{current?.company_name}</h2><p>{current?.description}</p><p className="case-hint">{current?.caller_hint}</p><p>Use fictional details. These agents create demo records only. Calls are recorded and transcribed; public showcase clips will be selected separately.</p>{id && <Button variant="outline" type="button" disabled={refreshing} onClick={() => void refreshStatus()}>{refreshing ? "Refreshing…" : "Refresh call status"}</Button>}</div>
       <div className="case-form">
         {!selection ? <div className="case-call-options">
           <Button variant="ghost" type="button" className="case-primary" disabled={busy || !current?.available} onClick={() => void requestCall("+94742530708")}>{busy ? "Preparing your call…" : current?.available ? "Call +94 74 253 0708" : "Demo agents are offline"}</Button>
