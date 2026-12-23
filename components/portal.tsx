@@ -321,13 +321,13 @@ export function Portal({
       setError("");
       try {
         const result = await api(
-          `data?section=${section}&days=${nextDays}${nextAgent ? `&agent=${nextAgent}` : ""}${data.is_admin && workspace && ["agents", "dashboard"].includes(section) ? `&workspace=${encodeURIComponent(workspace)}` : ""}`,
+          `data?section=${section}&days=${nextDays}${nextAgent ? `&agent=${nextAgent}` : ""}${data.is_admin && workspace && !["admin", "analytics"].includes(section) ? `&workspace=${encodeURIComponent(workspace)}` : ""}`,
           "GET", undefined, data.cache_scope,
         );
         if (id === refreshId.current) {
           if (nextDays === 30 && !nextAgent) {
             setFilteredData(null);
-            void mutate(`data?section=${section}${data.is_admin && workspace && ["agents", "dashboard"].includes(section) ? `&workspace=${encodeURIComponent(workspace)}` : ""}`, result, false);
+            void mutate(`data?section=${section}${data.is_admin && workspace && !["admin", "analytics"].includes(section) ? `&workspace=${encodeURIComponent(workspace)}` : ""}`, result, false);
           } else setFilteredData(result);
         }
       } catch (e) {
@@ -343,7 +343,7 @@ export function Portal({
       setBusy(true);
       try { await mutate("customers"); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
     } else {
-      if (section === "connections") void mutate("connections").catch((e) => setError((e as Error).message));
+      if (section === "connections") void mutate(`connections?workspace=${encodeURIComponent(workspace)}`).catch((e) => setError((e as Error).message));
       await refresh();
     }
   }
@@ -389,7 +389,7 @@ export function Portal({
           {section === "analytics" && (data.is_admin || supportAdmin) ? (
             <AdminAnalytics customers={initialCustomers} initialWorkspace={supportAdmin ? initialCustomers[0]?.id : ""} />
           ) : section === "dashboard" && data.is_admin && !workspace ? (
-            <AdminOverview customers={initialCustomers} />
+            <AdminOverview customers={initialCustomers} development={data.cache_scope.startsWith("development:")} />
           ) : section === "dashboard" ? (
             <>
               <div className="call-stats-grid overview-stats-grid">
@@ -401,11 +401,11 @@ export function Portal({
           ) : section === "messages" ? (
             <MessageHistory data={data} />
           ) : section === "connections" ? (
-            <Connections agents={data.agents} cacheScope={data.cache_scope} />
+            <Connections agents={data.agents} cacheScope={data.cache_scope} workspace={workspace} development={data.cache_scope.startsWith("development:")} />
           ) : section === "settings" ? (
-            <Notifications />
+            <Notifications workspace={workspace} />
           ) : section === "payments" ? (
-            <Payments notify={notify} />
+            <Payments notify={notify} workspace={workspace} />
           ) : section === "admin" ? (
             <Customers key={JSON.stringify(initialCustomers)} initial={initialCustomers} />
           ) : section === "agents" ? (
@@ -422,6 +422,7 @@ export function Portal({
             <Resources
               section={section}
               data={data}
+              workspace={workspace}
               refresh={refresh}
               notify={notify}
             />

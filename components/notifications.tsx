@@ -10,14 +10,15 @@ import { Switch } from "./ui/switch";
 import { api } from "./portal";
 
 type Settings = { order_enabled: boolean; appointment_enabled: boolean; ticket_enabled: boolean; emails: string[]; whatsapp_numbers: string[]; workspace_email: string };
-export function Notifications() {
+export function Notifications({ workspace }: { workspace: string }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api("notifications").then(setSettings).catch((e: Error) => setError(e.message)); }, []);
+  const path = `notifications?workspace=${encodeURIComponent(workspace)}`;
+  useEffect(() => { api(path).then(setSettings).catch((e: Error) => setError(e.message)); }, [path]);
   if (!settings) return <p role="status">{error || "Loading settings…"}</p>;
   const update = (values: Partial<Settings>) => { setSettings({ ...settings, ...values }); setSaved(false); setError(""); };
   function addEmail(value: string) {
@@ -50,6 +51,6 @@ export function Notifications() {
     </>}
     <h3>Human handoff</h3><p>Create a label named Manual in WhatsApp Business, then apply it to chats where your team should reply.</p>
     {error && <p role="alert">{error}</p>}{saved && <p role="status">Settings saved.</p>}
-    <Button className="button primary" disabled={busy || ((settings.order_enabled || settings.appointment_enabled || settings.ticket_enabled) && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api("notifications", "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
+    <Button className="button primary" disabled={busy || ((settings.order_enabled || settings.appointment_enabled || settings.ticket_enabled) && (!settings.emails.length && !settings.whatsapp_numbers.length || !!email.trim() || !!phone.trim()))} onClick={async () => { setBusy(true); setError(""); try { const result = await api(path, "PUT", settings); setSettings({ ...settings, emails: result.emails, whatsapp_numbers: result.whatsapp_numbers }); setSaved(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }}>Save settings</Button>
   </Card>;
 }

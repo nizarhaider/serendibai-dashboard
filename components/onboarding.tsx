@@ -74,8 +74,9 @@ function Setup({ agents, businessName, standalone, onDone, initial }: { agents: 
 
 export function Onboarding({ agents, businessName }: { agents: Agent[]; businessName?: string; standalone?: boolean }) { return <Setup agents={agents} businessName={businessName} standalone />; }
 
-export function Connections({ agents, cacheScope }: { agents: Agent[]; cacheScope: string }) {
-  const { data: links = [], error: loadError, isLoading, mutate } = useSWR<Connection[]>("connections", path => apiWithCache<Connection[]>(path, cacheScope), { fallbackData: cachedApi<Connection[]>("connections", cacheScope), revalidateIfStale: false, revalidateOnMount: true, shouldRetryOnError: false });
+export function Connections({ agents, cacheScope, workspace, development = false }: { agents: Agent[]; cacheScope: string; workspace: string; development?: boolean }) {
+  const path = `connections?workspace=${encodeURIComponent(workspace)}`;
+  const { data: links = [], error: loadError, isLoading, mutate } = useSWR<Connection[]>(path, value => apiWithCache<Connection[]>(value, cacheScope), { fallbackData: cachedApi<Connection[]>(path, cacheScope), revalidateIfStale: false, revalidateOnMount: true, shouldRetryOnError: false });
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Connection>();
   const [busy, setBusy] = useState("");
@@ -83,26 +84,26 @@ export function Connections({ agents, cacheScope }: { agents: Agent[]; cacheScop
   const cleaned = useState(() => new Set<string>())[0];
   useEffect(() => {
     const stale = links.filter(link => link.enabled && !link.phone && link.status !== "connected" && !cleaned.has(link.id));
-    if (!stale.length) return;
+    if (development || !stale.length) return;
     stale.forEach(link => cleaned.add(link.id));
-    void Promise.all(stale.map(link => api(`connections/${link.id}`, "DELETE")))
+    void Promise.all(stale.map(link => api(`connections/${link.id}?workspace=${encodeURIComponent(workspace)}`, "DELETE")))
       .then(() => mutate())
       .catch(e => setError((e as Error).message));
-  }, [links, cleaned, mutate]);
+  }, [links, cleaned, mutate, development, workspace]);
   const refresh = useCallback(async () => { try { await mutate(); } catch (e) { setError((e as Error).message); } }, [mutate]);
   async function change(id: string, values: Partial<Connection>) {
     setBusy(id); setError("");
-    try { await api(`connections/${id}`, "PATCH", values); await refresh(); }
+    try { await api(`connections/${id}?workspace=${encodeURIComponent(workspace)}`, "PATCH", values); await refresh(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(""); }
   }
   async function remove(link: Connection) {
     if (!window.confirm(`Delete ${link.phone ? `+${link.phone}` : "this connection"} and unlink it from WhatsApp?`)) return;
     setBusy(link.id); setError("");
-    try { await api(`connections/${link.id}`, "DELETE"); await refresh(); }
+    try { await api(`connections/${link.id}?workspace=${encodeURIComponent(workspace)}`, "DELETE"); await refresh(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(""); }
   }
   if (adding) return <Setup agents={agents} initial={selected} onDone={() => { setAdding(false); setSelected(undefined); void refresh(); }} />;
-  return <section className="connections"><div className="connections-header"><h2>WhatsApp numbers</h2><Button className="button primary" onClick={() => { setSelected(undefined); setAdding(true); }}><Plus size={16} /> Add number</Button></div>{(error || loadError) && <div className="setup-alert" role="alert">{error || loadError.message}</div>}{isLoading ? <p>Loading connections…</p> : !links.length && !loadError && <p>No numbers connected.</p>}{links.map(link => <div className="connection" key={link.id}><div className="connection-heading"><div><strong>{link.phone ? `+${link.phone}` : "WhatsApp connection"}</strong><small>{link.status}</small>{link.status !== "connected" && <Button variant="ghost" className="setup-cancel" onClick={() => { setSelected(link); setAdding(true); }}>Continue setup</Button>}</div><Button variant="ghost" className="icon-button" disabled={!!busy} aria-label="Delete connection" onClick={() => remove(link)}><Trash2 size={17} /></Button></div><label className="message-reply-toggle"><span>Answer calls</span><Switch aria-label="Answer calls" checked={link.voice_enabled} disabled={!!busy} onCheckedChange={checked => change(link.id, { voice_enabled: checked })} /></label><label className="message-reply-toggle"><span>Reply to messages</span><Switch aria-label="Reply to messages" checked={link.message_replies_enabled} disabled={!!busy} onCheckedChange={checked => change(link.id, { message_replies_enabled: checked })} /></label></div>)}</section>;
+  return <section className="connections"><div className="connections-header"><h2>WhatsApp numbers</h2>{!development && <Button className="button primary" onClick={() => { setSelected(undefined); setAdding(true); }}><Plus size={16} /> Add number</Button>}</div>{development && <p>Development uses the shared test number. Configure the agent and reply settings here; number linking is managed once for the Development branch.</p>}{(error || loadError) && <div className="setup-alert" role="alert">{error || loadError.message}</div>}{isLoading ? <p>Loading connections…</p> : !links.length && !loadError && <p>No numbers connected.</p>}{links.map(link => <div className="connection" key={link.id}><div className="connection-heading"><div><strong>{link.phone ? `+${link.phone}` : "WhatsApp connection"}</strong><small>{link.status}</small>{!development && link.status !== "connected" && <Button variant="ghost" className="setup-cancel" onClick={() => { setSelected(link); setAdding(true); }}>Continue setup</Button>}</div>{!development && <Button variant="ghost" className="icon-button" disabled={!!busy} aria-label="Delete connection" onClick={() => remove(link)}><Trash2 size={17} /></Button>}</div><label className="message-reply-toggle"><span>Answer calls</span><Switch aria-label="Answer calls" checked={link.voice_enabled} disabled={!!busy} onCheckedChange={checked => change(link.id, { voice_enabled: checked })} /></label><label className="message-reply-toggle"><span>Reply to messages</span><Switch aria-label="Reply to messages" checked={link.message_replies_enabled} disabled={!!busy} onCheckedChange={checked => change(link.id, { message_replies_enabled: checked })} /></label></div>)}</section>;
 }

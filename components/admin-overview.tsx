@@ -77,7 +77,7 @@ function usageBreakdown(model: string, bucket: UsageBucket) {
   return { ...result, rates, paid, cost, assumedPaidRequests: Math.max(0, result.requests - result.freeRequests) };
 }
 
-export function AdminOverview({ customers }: { customers: Customer[] }) {
+export function AdminOverview({ customers, development = false }: { customers: Customer[]; development?: boolean }) {
   const [error, setError] = useState("");
   const [opening, setOpening] = useState("");
   const connections = customers.flatMap(customer => customer.connections.map(connection => ({ ...connection, workspace: customer.business_name })));
@@ -170,7 +170,7 @@ export function AdminOverview({ customers }: { customers: Customer[] }) {
         {error && <p role="alert">{error}</p>}
         {customers.length ? customers.map(customer => <div className="admin-row" key={customer.id}>
           <div className="admin-row-main"><strong>{customer.business_name}</strong><small>{customer.users.length} users <span>·</span> {customer.agents} agents <span>·</span> {customer.calls} calls</small></div>
-          <div className="admin-row-actions"><button className="button primary" disabled={!!opening} onClick={async () => { setOpening(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setOpening(""); } }}>Open workspace</button><Link href={`/dashboard?workspace=${customer.id}`} className="admin-row-action">View calls <ArrowUpRight size={15} /></Link><Link href={`/agents?workspace=${customer.id}`} className="admin-row-action">Manage agents <ArrowUpRight size={15} /></Link></div>
+          <div className="admin-row-actions"><button className="button primary" disabled={!!opening} onClick={async () => { if (development) { window.location.href = `/dashboard?workspace=${customer.id}`; return; } setOpening(customer.id); setError(""); try { await api("support-workspace", "POST", { customer_id: customer.id }); window.location.href = "/dashboard"; } catch (e) { setError((e as Error).message); setOpening(""); } }}>Open workspace</button><Link href={`/dashboard?workspace=${customer.id}`} className="admin-row-action">View calls <ArrowUpRight size={15} /></Link><Link href={`/agents?workspace=${customer.id}`} className="admin-row-action">Manage agents <ArrowUpRight size={15} /></Link></div>
         </div>) : <p className="admin-empty">No customer workspaces yet.</p>}
       </Card>
       <TestAgent />
