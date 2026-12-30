@@ -118,6 +118,20 @@ async function handler(
       if (!workspace) throw new ApiError("Workspace not found.", 404);
       customer = workspace.id;
     }
+    if (development && user.is_admin && requestedWorkspace && (route === "manual-label-status" && method === "GET" || route === "message-threads" && method === "PATCH")) {
+      if (!process.env.CLOUD_TEST_ENV_TOKEN) throw new ApiError("Test environment unavailable.", 503);
+      const [marker] = await sql`select 1 from portal_test_environment where token=${process.env.CLOUD_TEST_ENV_TOKEN}`;
+      if (!marker) throw new ApiError("Test environment unavailable.", 503);
+      const body = method === "PATCH" ? z.object({ contact_phone: z.string().regex(/^\d{10,15}$/), manual: z.boolean() }).parse(await request.json()) : null;
+      const phone = body?.contact_phone || z.string().regex(/^\d{10,15}$/).parse(new URL(request.url).searchParams.get("contact_phone"));
+      const [chat] = await sql`select s.manual from portal_test_config t join portal_whatsapp_links l on l.id=t.connection_id join portal_test_chat_state s on s.connection_id=l.id where l.customer_id=${customer} and s.contact_phone=${phone} and exists(select 1 from portal_messages m where m.connection_id=l.id and m.customer_id=${customer} and m.contact_phone=${phone})`;
+      if (!chat) throw new ApiError("Test conversation not found.", 404);
+      if (body) {
+        await sql`update portal_test_chat_state set manual=${body.manual},updated_at=now() where contact_phone=${phone} and connection_id=(select connection_id from portal_test_config where id=true)`;
+        return Response.json({ ok: true, manual: body.manual });
+      }
+      return Response.json({ manual: chat.manual });
+    }
     user = { ...user, environment: development ? "development" : "production" };
     if (development && user.is_admin && ["notifications", "payment-methods", "connections"].includes(route || "") && !requestedWorkspace) throw new ApiError("Choose a Development workspace.", 400);
     const developmentWorkspaceWrite = development && user.is_admin && !!requestedWorkspace && (["notifications", "payment-methods", "agents", "documents", "products"].includes(route || "") || route === "connections" && method === "PATCH");

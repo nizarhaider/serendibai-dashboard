@@ -401,7 +401,7 @@ export function Portal({
           ) : section === "inbound_calls" ? (
             <CallHistory data={data} />
           ) : section === "messages" ? (
-            <MessageHistory data={data} />
+            <MessageHistory data={data} development={development} workspace={workspace} />
           ) : section === "connections" ? (
             <Connections agents={data.agents} cacheScope={data.cache_scope} workspace={workspace} development={development} />
           ) : section === "settings" ? (
