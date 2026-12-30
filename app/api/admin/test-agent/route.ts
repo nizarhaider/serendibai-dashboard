@@ -46,11 +46,12 @@ export async function POST(request: Request) {
     const { agent_id } = z.object({ agent_id: z.string().uuid() }).parse(await request.json());
     test = await testDb();
     const live = db();
-    const [agents, documents, products, counts] = await live.transaction([
+    const [agents, documents, products, counts, payments] = await live.transaction([
       live`select a.id,a.customer_id,a.name,a.company_name,a.company_url,a.greeting,a.persona,a.system_prompt,a.text_reply_instructions,a.voice,a.languages,a.tools,a.max_calls,c.business_name,c.contact_name,c.website_url,c.portal_tools from portal_agents a join customers c on c.id=a.customer_id where a.id=${agent_id} and a.status<>'archived'`,
       live`select to_jsonb(d) as value from portal_documents d join portal_agents a on a.customer_id=d.customer_id where a.id=${agent_id}`,
       live`select to_jsonb(p) as value from portal_products p join portal_agents a on a.customer_id=p.customer_id where a.id=${agent_id}`,
       live`select count(*)::int as count from portal_product_images i join portal_products p on p.id=i.product_id join portal_agents a on a.customer_id=p.customer_id where a.id=${agent_id}`,
+      live`select s.payment_methods,s.bank_transfer_details from portal_notification_settings s join portal_agents a on a.customer_id=s.customer_id where a.id=${agent_id}`,
     ]);
     const a = agents[0];
     if (!a) return Response.json({ error: "Assistant not found." }, { status: 404 });
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
     await test.transaction([
       test`insert into customers(id,business_name,contact_name,website_url,portal_tools,email) values(${a.customer_id},${a.business_name},${a.contact_name},${a.website_url},${a.portal_tools},null) on conflict(id) do update set business_name=excluded.business_name,contact_name=excluded.contact_name,website_url=excluded.website_url,portal_tools=excluded.portal_tools,email=null`,
       test`delete from portal_notification_settings where customer_id=${a.customer_id}`,
+      ...(payments.length ? [test`insert into portal_notification_settings(customer_id,payment_methods,bank_transfer_details) values(${a.customer_id},${JSON.stringify(payments[0].payment_methods)}::jsonb,${payments[0].bank_transfer_details || ''})`] : []),
       test`insert into portal_agents(id,customer_id,name,company_name,company_url,greeting,persona,system_prompt,text_reply_instructions,voice,languages,tools,max_calls,status,phone_number_id) values(${a.id},${a.customer_id},${a.name},${a.company_name},${a.company_url},${a.greeting},${a.persona},${a.system_prompt},${a.text_reply_instructions},${a.voice},${a.languages},${a.tools},${a.max_calls},'draft','') on conflict(id) do update set name=excluded.name,company_name=excluded.company_name,company_url=excluded.company_url,greeting=excluded.greeting,persona=excluded.persona,system_prompt=excluded.system_prompt,text_reply_instructions=excluded.text_reply_instructions,voice=excluded.voice,languages=excluded.languages,tools=excluded.tools,max_calls=excluded.max_calls,credentials=null,phone_number_id='',runtime_token_hash=null`,
       test`delete from portal_documents where customer_id=${a.customer_id}`,
       test`update portal_test_image_staging s set image=s.image || jsonb_build_object('embedding_vector',i.embedding_vector::text,'embedding',i.embedding) from portal_product_images i where s.run_id=${run}::uuid and i.product_id=(s.image->>'product_id')::uuid and i.url=s.image->>'url' and i.image_hash is not null and i.image_hash=s.image->>'image_hash' and i.embedding_vector is not null and s.image->>'embedding_vector' is null`,
