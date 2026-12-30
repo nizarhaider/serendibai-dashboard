@@ -101,7 +101,7 @@ async function handler(
       await login(
         body.email,
         body.password,
-        request.headers.get("x-nf-client-connection-ip") || "local",
+        request.headers.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-nf-client-connection-ip") || "local",
       );
       (await cookies()).delete("portal_environment");
       return Response.json({ ok: true });

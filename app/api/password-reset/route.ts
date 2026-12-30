@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   try {
     checkOrigin(request);
-    const ip = request.headers.get("x-nf-client-connection-ip") || "local";
+    const ip = request.headers.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-nf-client-connection-ip") || "local";
     await rateLimit(`password-reset:${digest(ip)}`, 10, 3600);
     const { email } = z.object({ email: z.email().max(250) }).parse(await request.json());
     const normalized = email.toLowerCase();
@@ -40,7 +40,7 @@ export async function PUT(request: Request) {
   if (blocked) return blocked;
   try {
     checkOrigin(request);
-    await rateLimit(`password-reset-submit:${digest(request.headers.get("x-nf-client-connection-ip") || "local")}`, 10);
+    await rateLimit(`password-reset-submit:${digest(request.headers.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-nf-client-connection-ip") || "local")}`, 10);
     const { token, password } = z.object({ token: z.string().min(32).max(128), password: z.string().min(12).max(200) }).parse(await request.json());
     const [user] = await db()`with claim as (delete from portal_invitations where token_hash=${digest(token)} and expires_at>now() returning user_id), updated as (update portal_users set password_hash=${hashPassword(password)} where id in(select user_id from claim) returning id), revoked as (delete from portal_sessions where user_id in(select id from updated) returning user_id) select id from updated`;
     if (!user) throw new ApiError("This reset link has expired or has already been used.", 400);

@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   try {
     checkOrigin(request);
-    await rateLimit(`invite:${request.headers.get("x-nf-client-connection-ip") || "local"}`, 10);
+    await rateLimit(`invite:${request.headers.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-nf-client-connection-ip") || "local"}`, 10);
     const body = z.object({ token: z.string().min(32).max(128), password: z.string().min(12).max(200) }).parse(await request.json());
     const sessionToken = randomBytes(32).toString("hex");
     const [user] = await db()`with claim as (delete from portal_invitations where token_hash=${digest(body.token)} and expires_at>now() returning user_id), updated as (update portal_users set password_hash=${hashPassword(body.password)} where id in (select user_id from claim) returning id,email), created as (insert into portal_sessions(token_hash,user_id,expires_at) select ${digest(sessionToken)},id,now()+interval '12 hours' from updated returning user_id) select updated.email from updated join created on created.user_id=updated.id`;
