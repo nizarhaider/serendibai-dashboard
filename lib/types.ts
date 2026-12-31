@@ -115,6 +115,8 @@ export type Ticket = {
 };
 export type Message = {
   id: string;
+  customer_id: string;
+  has_image: boolean;
   agent_name: string | null;
   contact_phone: string;
   display_phone: string | null;

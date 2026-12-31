@@ -2906,3 +2906,5 @@ html:not(.dark) { --analytics-blue: #477cb9; --analytics-gold: #ad791b; }
 
 .website-import-url input { color: var(--portal-text) !important; -webkit-text-fill-color: var(--portal-text); }
 .website-import-url input::placeholder { color: var(--portal-muted); opacity: 1; -webkit-text-fill-color: var(--portal-muted); }
+
+.message-photo { display:block; max-width:min(100%, 320px); max-height:360px; object-fit:contain; border-radius:8px; }

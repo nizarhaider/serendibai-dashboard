@@ -343,6 +343,17 @@ async function handler(
       store.delete("portal_environment");
       return Response.json({ ok: true });
     }
+    if (route === "message-image" && method === "GET") {
+      if (!canAccessSection(user, "messages")) throw new ApiError("Access denied.", 403);
+      if (!development && user.is_admin && requestedWorkspace) {
+        const [target] = await sql`select id from customers c where id=${uuid.parse(requestedWorkspace)} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
+        if (!target) throw new ApiError("Workspace not found.", 404);
+        customer = target.id;
+      }
+      const [image] = await sql`select encode(image_data,'base64') as image_data,image_type from portal_messages where id=${uuid.parse(id)} and customer_id=${customer} and image_data is not null`;
+      if (!image || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(image.image_type)) throw new ApiError("Image not found.", 404);
+      return new Response(Buffer.from(image.image_data, "base64"), { headers: { "Content-Type": image.image_type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    }
     if (route === "data" && method === "GET") {
       const url = new URL(request.url),
         days = z.coerce
