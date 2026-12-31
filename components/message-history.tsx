@@ -4,6 +4,20 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { PortalData } from "@/lib/types";
 
+function photoCaption(body: string) {
+  if (body === "[Photo attached]") return "";
+  if (body.startsWith("[Photo attached;")) return body.match(/; customer text: ([\s\S]*)\]$/)?.[1] || "";
+  return body;
+}
+
+function sentPhotos(body: string) {
+  if (!body.startsWith("[Product photo sent;")) return [];
+  const urls = body.match(/; image URLs: ([\s\S]*?)\]$/)?.[1] || "";
+  return urls.split(", ").filter(url => {
+    try { return new URL(url).protocol === "https:"; } catch { return false; }
+  });
+}
+
 export function MessageHistory({ data, development = false, workspace = "" }: { data: PortalData; development?: boolean; workspace?: string }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
@@ -79,7 +93,7 @@ export function MessageHistory({ data, development = false, workspace = "" }: { 
         {conversations.length ? conversations.map(({ phone, label, latest, manual }) => <button type="button" className={`message-contact ${active?.phone === phone ? "selected" : ""}`} key={phone} onClick={() => { setSelected(phone); setError(""); void refreshManualStatus(phone); }}><strong>{label}{manual && <span className="message-manual-badge">Manual</span>}</strong><span>{latest.body}</span></button>) : <p className="message-empty">{query ? "No matching messages" : "No messages yet"}</p>}
       </div>
       <article className="message-conversation">
-        {active ? <><header className="message-conversation-header"><div><h2>{active.label}</h2><span className="message-manual-status" role="status">{manualStatus[active.phone] === "checking" ? "Checking label status…" : manualStatus[active.phone] === "unavailable" ? "Label status unavailable" : `Manual label: ${manual ? "On" : "Off"}`}</span></div>{(development && data.is_admin && workspace || !data.read_only && !data.is_admin) && <Button variant="outline" size="sm" disabled={!!manualBusy || manualStatus[active.phone] === "checking"} onClick={() => void toggleManual()}>{manualBusy ? "Updating…" : manual ? "Remove Manual label" : "Add Manual label"}</Button>}</header>{error && <p className="message-thread-error" role="alert">{error}</p>}<div className="message-thread">{active.messages.map(message => <div className={`message-row ${message.direction}`} key={message.id}><div className="message-bubble">{message.has_image && <a href={`/api/portal/message-image/${message.id}${data.is_admin ? `?workspace=${message.customer_id}` : ""}`} target="_blank" rel="noreferrer"><img className="message-photo" loading="lazy" alt="WhatsApp photo" src={`/api/portal/message-image/${message.id}${data.is_admin ? `?workspace=${message.customer_id}` : ""}`} /></a>}{(!message.has_image || message.body !== "[Photo attached]") && <p>{message.body}</p>}<div className="message-meta"><time>{new Date(message.created_at).toLocaleString("en-GB", { timeZone: "Asia/Colombo", dateStyle: "medium", timeStyle: "short" })}</time></div></div></div>)}</div></> : <p className="message-empty">Select a contact to view the conversation.</p>}
+        {active ? <><header className="message-conversation-header"><div><h2>{active.label}</h2><span className="message-manual-status" role="status">{manualStatus[active.phone] === "checking" ? "Checking label status…" : manualStatus[active.phone] === "unavailable" ? "Label status unavailable" : `Manual label: ${manual ? "On" : "Off"}`}</span></div>{(development && data.is_admin && workspace || !data.read_only && !data.is_admin) && <Button variant="outline" size="sm" disabled={!!manualBusy || manualStatus[active.phone] === "checking"} onClick={() => void toggleManual()}>{manualBusy ? "Updating…" : manual ? "Remove Manual label" : "Add Manual label"}</Button>}</header>{error && <p className="message-thread-error" role="alert">{error}</p>}<div className="message-thread">{active.messages.map(message => <div className={`message-row ${message.direction}`} key={message.id}><div className="message-bubble">{message.has_image && <a href={`/api/portal/message-image/${message.id}${data.is_admin ? `?workspace=${message.customer_id}` : ""}`} target="_blank" rel="noreferrer"><img className="message-photo" loading="lazy" alt="WhatsApp photo" src={`/api/portal/message-image/${message.id}${data.is_admin ? `?workspace=${message.customer_id}` : ""}`} /></a>}{message.direction === "outbound" && sentPhotos(message.body).map(url => <a key={url} href={url} target="_blank" rel="noreferrer"><img className="message-photo" loading="lazy" alt="Sent product photo" src={url} /></a>)}{(message.has_image ? photoCaption(message.body) : message.body) && <p>{message.has_image ? photoCaption(message.body) : message.body}</p>}<div className="message-meta"><time>{new Date(message.created_at).toLocaleString("en-GB", { timeZone: "Asia/Colombo", dateStyle: "medium", timeStyle: "short" })}</time></div></div></div>)}</div></> : <p className="message-empty">Select a contact to view the conversation.</p>}
       </article>
     </div>
   </div>;
