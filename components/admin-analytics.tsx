@@ -4,17 +4,18 @@ import Card from "@mui/material/Card";
 import { useState } from "react";
 import useSWR from "swr";
 import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, MessageSquareText, PackageCheck, PhoneIncoming, RefreshCw, TrendingUp } from "lucide-react";
+import { BarChart3, Coins, Hash, MessageCircle, MessagesSquare, PackageCheck, PhoneIncoming, RefreshCw, TrendingUp, Wallet } from "lucide-react";
 import type { Customer } from "@/lib/types";
 import { Button } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
 import { api } from "./portal";
 
-type Totals = { calls: number; conversations: number; orders: number; deflection_rate: number | null };
+type Totals = { calls: number; conversations: number; messages: number; tokens: number; usage_covered: number; usage_expected: number; cost_per_message_lkr: number | null; cost_per_conversation_lkr: number | null; orders: number; deflection_rate: number | null };
 type Trend = { day: string; calls: number; conversations: number; orders: number; deflection_rate: number | null };
 type Breakdown = { id: string | null; name: string; calls: number; conversations: number; orders: number; deflection_rate: number | null };
 type Report = { totals: Totals; trend: Trend[]; workspaces: Breakdown[]; agents: Breakdown[] };
 const integer = (value: number) => new Intl.NumberFormat("en-US").format(value);
+const currency = (value: number | null | undefined) => value == null ? "—" : `LKR ${new Intl.NumberFormat("en-LK", { maximumFractionDigits: 4 }).format(value)}`;
 const rate = (value: number | null) => value == null ? "—" : `${value.toFixed(1)}%`;
 const dayLabel = (day: string) => {
   const [year, month, date] = day.split("-").map(Number);
@@ -72,8 +73,14 @@ export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers
   const breakdown = workspace ? report?.agents || [] : report?.workspaces || [];
   const rows = [...breakdown].sort((a, b) => (b.calls + b.conversations) - (a.calls + a.conversations));
   const cards = [
+    { label: "Total conversations", value: totals ? integer(totals.conversations) : "—", detail: "Distinct numbers with a sent reply", icon: MessagesSquare, tone: "blue" },
+    { label: "Total messages", value: totals?.messages != null ? integer(totals.messages) : "—", detail: "All inbound and outbound for these numbers", icon: MessageCircle, tone: "green" },
+    { label: "Total tokens", value: totals?.tokens != null ? integer(totals.tokens) : "—", detail: "Recorded AI token usage", icon: Hash, tone: "blue" },
+    { label: "Cost per message", value: currency(totals?.cost_per_message_lkr), detail: "Recorded AI cost estimate", icon: Coins, tone: "gold" },
+    { label: "Cost per conversation", value: currency(totals?.cost_per_conversation_lkr), detail: "Recorded AI cost estimate", icon: Wallet, tone: "gold" },
+  ];
+  const activityCards = [
     { label: "Inbound calls", value: totals ? integer(totals.calls) : "—", detail: "Calls received", icon: PhoneIncoming, tone: "green" },
-    { label: "Conversations started", value: totals ? integer(totals.conversations) : "—", detail: "Distinct inbound phone numbers", icon: MessageSquareText, tone: "blue" },
     { label: "Orders placed", value: totals ? integer(totals.orders) : "—", detail: "Non-cancelled, non-test orders", icon: PackageCheck, tone: "gold" },
     { label: "Deflection rate", value: totals ? rate(totals.deflection_rate) : "—", detail: "Incoming interactions not converted to orders", icon: TrendingUp, tone: "green" },
   ];
@@ -85,6 +92,8 @@ export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers
     </div>
     {error && <div className="analytics-error" role="alert">{error.message}</div>}
     <div className="analytics-summary" aria-busy={busy}>{cards.map(({ label, value, detail, icon: Icon, tone }) => <Card className="analytics-stat" key={label}><span className={`analytics-icon ${tone}`}><Icon size={18} /></span><span className="analytics-label">{label}</span><strong>{value}</strong><small>{detail}</small></Card>)}</div>
+    <p className="analytics-footnote">Costs estimate recorded AI text usage at standard Gemini rates, converted at LKR 334.08 per USD (CBSL indicative rate, 31 Dec 2026). {totals && totals.usage_expected != null ? `Priced usage: ${integer(totals.usage_covered)} of ${integer(totals.usage_expected)} records${totals.usage_covered < totals.usage_expected ? " (partial)" : ""}. ` : ""}Missing or unsupported usage is excluded. Cost per message uses all inbound and outbound messages for qualifying numbers, including human messages. A dash indicates unavailable pricing or usage.</p>
+    <div className="analytics-summary analytics-activity-summary" aria-busy={busy}>{activityCards.map(({ label, value, detail, icon: Icon, tone }) => <Card className="analytics-stat" key={label}><span className={`analytics-icon ${tone}`}><Icon size={18} /></span><span className="analytics-label">{label}</span><strong>{value}</strong><small>{detail}</small></Card>)}</div>
     {report && !totals && <div className="analytics-error" role="alert">Analytics returned incomplete data. Refresh to try again.</div>}
     <div className="analytics-chart-grid">
       <Card component="section" className="analytics-panel"><div className="analytics-panel-heading"><div><h2>Daily deflection rate</h2><p>Daily rate based on incoming interactions and orders</p></div></div><DeflectionChart rows={report?.trend || []} /></Card>
@@ -93,7 +102,7 @@ export function AdminAnalytics({ customers, initialWorkspace = "" }: { customers
     <Card component="section" className="analytics-panel analytics-breakdown">
       <div className="analytics-panel-heading"><div><h2>{workspace ? "Agent breakdown" : "Workspace breakdown"}</h2><p>{workspace ? "Compare activity across this workspace’s agents." : "Compare customer activity over the selected period."}</p></div><BarChart3 size={20} /></div>
       {rows.length ? <div className="analytics-table-wrap"><table><thead><tr><th>{workspace ? "Agent" : "Workspace"}</th><th>Inbound calls</th><th>Conversations</th><th>Orders</th><th>Deflection</th></tr></thead><tbody>{rows.map(row => <tr key={row.id || row.name}><td data-label={workspace ? "Agent" : "Workspace"}>{row.name}</td><td data-label="Inbound calls">{integer(row.calls)}</td><td data-label="Conversations">{integer(row.conversations)}</td><td data-label="Orders">{integer(row.orders)}</td><td data-label="Deflection">{rate(row.deflection_rate)}</td></tr>)}</tbody></table></div> : <p className="analytics-empty">No activity found for this selection.</p>}
-      <p className="analytics-footnote">Conversation starts count each distinct valid phone once in the selected period. Orders marked as test, cancelled orders, and the internal test contacts are excluded. Deflection is the agreed proxy measure; it does not directly measure human handoffs.</p>
+      <p className="analytics-footnote">Conversation starts count each distinct valid phone with a sent reply in the selected period. Orders marked as test, cancelled orders, and the internal test contacts are excluded. Deflection is the agreed proxy measure; it does not directly measure human handoffs.</p>
     </Card>
   </div>;
 }

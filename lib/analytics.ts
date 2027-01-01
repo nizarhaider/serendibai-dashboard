@@ -19,18 +19,71 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
       left join portal_agents a on a.id=p.agent_id
       where p.created_at>=b.starts_at and p.created_at<b.ends_at
         and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(p.customer_phone))
-    ), ranked_conversations as (
-      select m.customer_id,m.agent_id,coalesce(a.name,'Unassigned') as agent_name,
-        portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)) as phone,
-        (m.created_at at time zone 'Asia/Colombo')::date as day,
-        row_number() over(partition by m.customer_id,portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)) order by m.created_at) as first_message
+    ), message_rows as (
+      select m.*,(case when m.peer_jid like '%@lid' and nullif(m.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)) end) as phone,
+        (m.created_at at time zone 'Asia/Colombo')::date as day
       from portal_messages m join selected s on s.id=m.customer_id cross join bounds b
-      left join portal_agents a on a.id=m.agent_id
-      where m.direction='inbound' and m.created_at>=b.starts_at and m.created_at<b.ends_at
-        and portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)) ~ '^[1-9][0-9]{8,14}$'
-        and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)))
+      where m.created_at>=b.starts_at and m.created_at<b.ends_at and m.status in ('received','sent')
+        and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=(case when m.peer_jid like '%@lid' and nullif(m.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(m.display_phone,''),nullif(m.contact_phone,''),m.peer_jid)) end))
+    ), linked_replies as (
+      select distinct i.id as inbound_id,o.id as outbound_id,i.customer_id,
+        (case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end) as phone,
+        i.connection_id,i.peer_jid
+      from message_rows o join portal_messages i on i.customer_id=o.customer_id
+        and i.connection_id is not distinct from o.connection_id and i.source=o.source
+        and i.provider_message_id=o.reply_to_message_id
+        and ((i.peer_jid is not null and o.peer_jid=i.peer_jid)
+          or (o.phone=(case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end)))
+      where o.direction='outbound' and o.status='sent' and i.direction='inbound' and i.status='received'
+        and (case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end) ~ '^[1-9][0-9]{8,14}$'
+        and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=(case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end))
+    ), qualified as (
+      select distinct customer_id,phone from linked_replies
+    ), peer_identity as (
+      select customer_id,connection_id,peer_jid,min(phone) as phone from (
+        select customer_id,connection_id,peer_jid,phone from linked_replies
+        union all
+        select customer_id,connection_id,peer_jid,phone from message_rows
+        where direction='inbound' and status='received' and phone ~ '^[1-9][0-9]{8,14}$'
+      ) identities where peer_jid is not null and connection_id is not null
+      group by customer_id,connection_id,peer_jid having count(distinct phone)=1
+    ), counted_messages as (
+      select m.* from message_rows m where
+        exists(select 1 from qualified q where q.customer_id=m.customer_id and q.phone=m.phone)
+        or exists(select 1 from linked_replies r where r.outbound_id=m.id)
+        or (m.direction='outbound' and exists(
+          select 1 from peer_identity p join qualified q on q.customer_id=p.customer_id and q.phone=p.phone
+          where p.customer_id=m.customer_id and p.connection_id=m.connection_id and p.peer_jid=m.peer_jid
+        ))
+    ), ranked_conversations as (
+      select q.customer_id,m.agent_id,coalesce(a.name,'Unassigned') as agent_name,q.phone,m.day,
+        row_number() over(partition by q.customer_id,q.phone order by m.created_at,m.id) as first_message
+      from qualified q join counted_messages m on m.customer_id=q.customer_id and (
+        (m.direction='inbound' and m.phone=q.phone)
+        or exists(select 1 from linked_replies r where r.outbound_id=m.id and r.phone=q.phone)
+        or (m.direction='outbound' and exists(select 1 from peer_identity p where p.customer_id=q.customer_id
+          and p.phone=q.phone and p.connection_id=m.connection_id and p.peer_jid=m.peer_jid))
+      ) left join portal_agents a on a.id=m.agent_id
     ), conversations as (
       select customer_id,agent_id,agent_name,phone,day from ranked_conversations where first_message=1
+    ), text_usage as (
+      select distinct i.id,i.created_at,coalesce(i.model,u.model) as model,coalesce(i.usage,u.usage) as usage
+      from counted_messages i left join portal_text_usage u on u.id=i.connection_id::text||':'||i.provider_message_id and u.customer_id=i.customer_id
+      where i.direction='inbound' and (i.usage is not null or u.usage is not null or exists(select 1 from linked_replies r where r.inbound_id=i.id))
+    ), usage_totals as (
+      select model,coalesce(usage->>'traffic_type','') as traffic,
+        created_at >= timestamptz '2027-01-01 00:00:00+00' as new_rate,
+        sum(coalesce((usage->>'total_token_count')::bigint,0)) as tokens,
+        sum(coalesce((usage->>'prompt_token_count')::bigint,(usage->>'input_token_count')::bigint,0)
+          +coalesce((usage->>'tool_use_prompt_token_count')::bigint,0)) filter(where usage->>'total_token_count' is not null and usage->>'prompt_token_count' is not null and (usage->>'candidates_token_count' is not null or usage->>'response_token_count' is not null)) as input_tokens,
+        sum(coalesce((usage->>'cached_content_token_count')::bigint,0)) filter(where usage->>'total_token_count' is not null and usage->>'prompt_token_count' is not null and (usage->>'candidates_token_count' is not null or usage->>'response_token_count' is not null)) as cached_tokens,
+        sum(coalesce((usage->>'candidates_token_count')::bigint,(usage->>'response_token_count')::bigint,0)
+          +coalesce((usage->>'thoughts_token_count')::bigint,0)) filter(where usage->>'total_token_count' is not null and usage->>'prompt_token_count' is not null and (usage->>'candidates_token_count' is not null or usage->>'response_token_count' is not null)) as output_tokens,
+        count(*) as records,
+        count(*) filter(where usage is null or model is null or usage->>'total_token_count' is null
+          or usage->>'prompt_token_count' is null or
+          (usage->>'candidates_token_count' is null and usage->>'response_token_count' is null)) as missing
+      from text_usage group by model,coalesce(usage->>'traffic_type',''),created_at >= timestamptz '2027-01-01 00:00:00+00'
     ), order_rows as (
       select o.customer_id,o.agent_id,coalesce(a.name,'Unassigned') as agent_name,
         (o.created_at at time zone 'Asia/Colombo')::date as day
@@ -93,6 +146,9 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
         (select count(*)::int from conversations) as conversations,(select count(*)::int from order_rows) as orders
     )
     select jsonb_build_object(
+      'usage',(select coalesce(jsonb_agg(jsonb_build_object('model',model,'traffic',traffic,'tokens',tokens,'input',input_tokens,'output',output_tokens,'cached',cached_tokens,'records',records,'new_rate',new_rate,'missing',missing)),'[]'::jsonb) from usage_totals),
+      'message_count',(select count(*) from counted_messages),
+      'phone_count',(select count(*) from qualified),
       'totals',jsonb_build_object('calls',calls,'conversations',conversations,'orders',orders,
         'deflection_rate',case when calls+conversations>0 and orders<=calls+conversations then round(((calls+conversations-orders)*100.0/(calls+conversations))::numeric,1)::float end),
       'trend',coalesce((select jsonb_agg(jsonb_build_object('day',to_char(day,'YYYY-MM-DD'),'calls',calls,'conversations',conversations,'orders',orders,'deflection_rate',deflection_rate) order by day) from daily),'[]'::jsonb),
@@ -101,5 +157,28 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
     ) as report from counts
   `;
   if (!row?.report) throw new Error("Analytics query returned no report.");
-  return row.report;
+  const { usage, message_count, phone_count, ...report } = row.report as {
+    usage: { model: string | null; traffic: string; tokens: number; input: number; output: number; cached: number; records: number; new_rate: boolean; missing: number }[];
+    message_count: number; phone_count: number;
+    totals: Record<string, number | null>; [key: string]: unknown;
+  };
+  let cost = 0;
+  let tokens = 0;
+  let covered = 0;
+  let expected = 0;
+  for (const bucket of usage) {
+    tokens += Number(bucket.tokens);
+    expected += Number(bucket.records);
+    if (bucket.model !== "gemini-3.8-flash" || !["", "ON_DEMAND", "STANDARD"].includes(bucket.traffic.toUpperCase()) && !bucket.traffic.toUpperCase().includes("FREE")) continue;
+    covered += Number(bucket.records) - Number(bucket.missing);
+    if (!bucket.traffic.toUpperCase().includes("FREE")) {
+      const rate = bucket.new_rate ? 1.5 : 0.75;
+      const cached = Number(bucket.cached);
+      cost += ((Number(bucket.input) - cached) * rate + cached * rate / 10 + Number(bucket.output) * rate * 5) * 334.08 / 1_000_000;
+    }
+  }
+  return { ...report, totals: { ...report.totals, conversations: Number(phone_count), messages: Number(message_count), tokens,
+    usage_covered: covered, usage_expected: expected,
+    cost_per_message_lkr: covered && Number(message_count) ? cost / Number(message_count) : null,
+    cost_per_conversation_lkr: covered && Number(phone_count) ? cost / Number(phone_count) : null } };
 }
