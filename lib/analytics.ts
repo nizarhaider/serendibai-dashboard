@@ -33,7 +33,11 @@ export async function getAdminAnalytics(days: number, workspace?: string) {
         and i.connection_id is not distinct from o.connection_id and i.source=o.source
         and i.provider_message_id=o.reply_to_message_id
         and ((i.peer_jid is not null and o.peer_jid=i.peer_jid)
-          or (o.phone=(case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end)))
+          or (o.phone=(case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end))
+          or (o.source='linked_device' and o.peer_jid is null and nullif(o.display_phone,'') is null
+            and not exists(select 1 from portal_messages other where other.id<>i.id and other.customer_id=i.customer_id
+              and other.connection_id is not distinct from i.connection_id and other.source=i.source
+              and other.direction='inbound' and other.provider_message_id=i.provider_message_id)))
       where o.direction='outbound' and o.status='sent' and i.direction='inbound' and i.status='received'
         and (case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end) ~ '^[1-9][0-9]{8,14}$'
         and not exists(select 1 from portal_metric_excluded_contacts x where portal_metric_phone(x.phone)=(case when i.peer_jid like '%@lid' and nullif(i.display_phone,'') is null then '' else portal_metric_phone(coalesce(nullif(i.display_phone,''),nullif(i.contact_phone,''),i.peer_jid)) end))
