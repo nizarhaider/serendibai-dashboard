@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth";
 import { getData } from "@/lib/data";
 import { getAdminAnalytics } from "@/lib/analytics";
+import { infrastructureEntries, infrastructurePeriod } from "@/lib/infrastructure-costs";
 import { canAccessSection, resourceTools, standardTools, toolNames } from "@/lib/permissions";
 import { getCustomers } from "@/lib/customers";
 import { sendInvitation } from "@/lib/invitations";
@@ -109,6 +110,33 @@ async function handler(
     let user = authedUser || await requireUser();
     let customer = user.customer_id;
     const sql = db();
+    const fullAdmin = user.is_admin && !user.support_admin;
+    if (route === "infrastructure-costs") {
+      if (!fullAdmin) throw new ApiError("Administrator access required.", 403);
+      const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+      if (method === "GET") {
+        const month = monthSchema.parse(new URL(request.url).searchParams.get("month"));
+        return Response.json(await infrastructureEntries(month), { headers: { "Cache-Control": "private, no-store" } });
+      }
+      if (method === "PUT") {
+        await rateLimit(`write:${user.id}`, 120, 60);
+        const entry = z.object({
+          month: monthSchema,
+          category: z.enum(["aws", "neon", "vercel", "whatsapp", "other"]),
+          status: z.enum(["unknown", "estimated", "actual"]),
+          amount: z.number().finite().min(0).max(999999999999).nullable(),
+          currency: z.enum(["LKR", "USD"]),
+          exchange_rate: z.number().finite().positive().max(999999999).nullable(),
+          rate_date: z.iso.date().nullable(),
+          source: z.string().trim().max(500),
+        }).refine(v => v.status === "unknown" ? v.amount === null : v.amount !== null && !!v.source && (v.currency === "LKR" || v.exchange_rate !== null && v.rate_date !== null), "Known costs require an amount and source. USD costs also require an exchange rate and date.").parse(await request.json());
+        await sql`insert into portal_infrastructure_costs(month,category,amount,currency,exchange_rate,rate_date,status,source)
+          values(${entry.month},${entry.category},${entry.amount},${entry.currency},${entry.currency === "USD" ? entry.exchange_rate : null},${entry.currency === "USD" ? entry.rate_date : null},${entry.status},${entry.source})
+          on conflict(month,category) do update set amount=excluded.amount,currency=excluded.currency,exchange_rate=excluded.exchange_rate,rate_date=excluded.rate_date,status=excluded.status,source=excluded.source,updated_at=now()`;
+        return Response.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
+      }
+      throw new ApiError("Not found.", 404);
+    }
     const development = (await cookies()).get("portal_environment")?.value === "development";
     if (development && user.support_admin) user = { ...user, is_admin: true, support_admin: false };
     const requestedWorkspace = new URL(request.url).searchParams.get("workspace");
@@ -273,7 +301,23 @@ async function handler(
         const [target] = await sql`select id from customers c where c.id=${workspace} and not exists(select 1 from portal_users u where u.customer_id=c.id and u.is_admin)`;
         if (!target) throw new ApiError("Customer workspace not found.", 404);
       }
-      return Response.json(await getAdminAnalytics(days, workspace), { headers: { "Cache-Control": "private, no-store" } });
+      const report = await getAdminAnalytics(days, workspace);
+      if (fullAdmin) {
+        const [infrastructure, all] = await Promise.all([
+          infrastructurePeriod(days),
+          workspace ? getAdminAnalytics(days) : Promise.resolve(report),
+        ]);
+        const totalConversations = Number(all.totals.conversations);
+        const conversations = Number(report.totals.conversations);
+        const share = workspace ? totalConversations ? conversations / totalConversations : null : 1;
+        const allocated = infrastructure.total_lkr == null || share == null ? null : infrastructure.total_lkr * share;
+        const aiCost = report.totals.cost_per_message_lkr == null ? null : Number(report.totals.cost_per_message_lkr) * Number(report.totals.messages);
+        const combined = allocated == null || aiCost == null ? null : allocated + aiCost;
+        return Response.json({ ...report, infrastructure: { ...infrastructure, total_conversations: totalConversations, share, allocated_lkr: allocated, ai_lkr: aiCost, combined_lkr: combined,
+          cost_per_message_lkr: combined != null && Number(report.totals.messages) ? combined / Number(report.totals.messages) : null,
+          cost_per_conversation_lkr: combined != null && conversations ? combined / conversations : null } }, { headers: { "Cache-Control": "private, no-store" } });
+      }
+      return Response.json(report, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (user.support_admin && method !== "GET" && route !== "logout") await audit(customer, "Admin support action attempted", `${user.email} · ${method} ${route || ""}`);
     const developmentAdminRoute = development && user.is_admin && !!requestedWorkspace && ["notifications", "payment-methods", "connections", "documents", "products"].includes(route || "");

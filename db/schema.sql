@@ -193,3 +193,21 @@ alter table portal_case_requests add column if not exists retry_at timestamptz;
 alter table portal_outbound_batches drop constraint if exists portal_outbound_batches_retry_hours_check;
 update portal_outbound_batches set retry_hours=least(336,greatest(24,ceil(retry_hours / 24.0)::int * 24)) where retry_hours<24 or retry_hours>336 or retry_hours % 24<>0;
 alter table portal_outbound_batches add constraint portal_outbound_batches_retry_hours_check check(retry_hours between 24 and 336 and retry_hours % 24=0);
+create table if not exists portal_infrastructure_costs (
+  month text not null check(month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  category text not null check(category in ('aws','neon','vercel','whatsapp','other')),
+  amount numeric(24,10) check(amount >= 0),
+  currency text not null default 'LKR' check(currency in ('LKR','USD')),
+  exchange_rate numeric(16,6) check(exchange_rate > 0),
+  rate_date date,
+  status text not null check(status in ('unknown','estimated','actual')),
+  source text not null default '',
+  updated_at timestamptz not null default now(),
+  primary key(month,category),
+  check((status='unknown' and amount is null) or (status<>'unknown' and amount is not null)),
+  check(currency='LKR' or status='unknown' or (exchange_rate is not null and rate_date is not null))
+);
+insert into portal_infrastructure_costs(month,category,amount,currency,exchange_rate,rate_date,status,source) values
+  ('2026-12','aws',4.8214406232,'USD',334.08,'2026-12-31','estimated','AWS December account-wide cost USD 4.8214406232, LKR conversion at CBSL indicative 334.08 on 2026-12-31'),
+  ('2026-12','neon',10.04,'USD',334.08,'2026-12-31','estimated','Neon December usage invoice USD 10.04, receipt 2027-01-01, LKR conversion at CBSL indicative 334.08 on 2026-12-31')
+on conflict(month,category) do nothing;
